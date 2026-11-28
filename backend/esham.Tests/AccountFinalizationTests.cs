@@ -7,6 +7,7 @@ using esham.PL.Development;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -26,13 +27,15 @@ public sealed class AccountFinalizationTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDataProtection();
+        // These service tests assert Identity behavior without persisting machine keys.
+        // The application host keeps its normal production key-ring configuration.
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
         var database = Guid.NewGuid().ToString();
         services.AddDbContext<AppDbContext>(options =>
         {
             if (configure is null)
                 options.UseInMemoryDatabase(database).ReplaceService<IDbContextTransactionManager, TestTransactionManager>();
-            else configure(options);
+            else { configure(options); options.AddInterceptors(new IsolatedSqlMutationGuard()); }
         });
         services.AddIdentity<ApplicationUser, IdentityRole>(options => options.User.RequireUniqueEmail = true)
             .AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
