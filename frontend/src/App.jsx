@@ -1,3 +1,5 @@
+import LearnerReviewModerationPage from './pages/admin/LearnerReviewModerationPage';
+import AnnouncementsFeedPage from './pages/shared/AnnouncementsFeedPage';
 import { CourseReviewAdminDetail } from './pages/shared/CourseReviewAdminPages';
 import LogoThemeFilter from './components/LogoThemeFilter';
 import GoogleAuthComplete from './pages/auth/GoogleAuthComplete';
@@ -5,10 +7,14 @@ const PlatformHelpPage = lazy(() => import('./pages/shared/PlatformHelpPage'));
 const InstructorReviewReportPage = lazy(() => import('./pages/instructor/CourseReviewPage'));
 const InstructorCertificatesPage = lazy(() => import('./pages/instructor/InstructorCertificatesPage'));
 const ModerationQueuePage = lazy(() => import('./pages/shared/ModerationQueuePage'));
+const CertificateVerificationPage = lazy(() => import('./pages/CertificateVerificationPage'));
 const LearnerCertificatesPage = lazy(() => import('./pages/learner/LearnerCertificatesPage'));
 import PageErrorBoundary from './components/shared/PageErrorBoundary';
 import StorageNotice from './components/shared/StorageNotice';
 import { AccountSessionProvider } from './context/AccountSessionContext';
+import { FinancialProvider } from './context/FinancialContext';
+import { LearningProvider } from './context/LearningContext';
+const LearnerEnrollmentPage = lazy(() => import('./pages/learner/LearnerEnrollmentPage'));
 import { CategoryCatalogProvider } from './context/CategoryCatalogContext';
 import { refreshPublishedCourses } from './data/courses';
 import { refreshInstructorCourses } from './data/instructorDemo';
@@ -172,7 +178,7 @@ function RouteShell() {
       {!isHome && !isInstructor && !isLearner && !isAdmin && !isCategoryAdmin && !isAuth && !isAssistantPage && <Header />}
 
       <PageErrorBoundary><Suspense fallback={<main className="section container" role="status">{language === "ar" ? "جاري تحميل الصفحة…" : "Loading page…"}</main>}>
-      <Routes>
+      <Routes><Route path="/certificates/verify/:code" element={<CertificateVerificationPage/>}/>
         <Route path="/admin" element={<SuperAdminRoutes />}>
           <Route element={<SuperAdminLayout />}>
             <Route index element={<Dashboard />} />
@@ -182,7 +188,7 @@ function RouteShell() {
             <Route path="courses" element={<AdminCoursesPage />} /><Route path="courses/:courseId/review" element={<CourseReviewAdminDetail />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="reports" element={<ReportsPage />} /><Route path="moderation" element={<ModerationQueuePage/>}/>
-            <Route path="announcements" element={<AnnouncementsPage />} />
+            <Route path="announcements" element={<AnnouncementsPage />} /><Route path="learner-reviews" element={<LearnerReviewModerationPage/>}/>
             <Route path="activity" element={<ActivityPage />} />
           </Route>
         </Route>
@@ -199,7 +205,7 @@ function RouteShell() {
             Public Pages
         ================================= */}
 
-        <Route path="/" element={<HomePage />} />
+        <Route path="/announcements" element={<AnnouncementsFeedPage/>}/><Route path="/announcements/:id" element={<AnnouncementsFeedPage/>}/><Route path="/" element={<HomePage />} />
 
         <Route path="/courses" element={<CoursesPage />} />
 
@@ -225,6 +231,10 @@ function RouteShell() {
           <Route index element={<LearnerDashboard />} />
 
           <Route path="courses" element={<LearnerCoursesPage />} />
+          <Route path="enrollments/:enrollmentId" element={<LearnerEnrollmentPage />} />
+          <Route path="enrollments/:enrollmentId/learn" element={<LearnerLessonPage />} />
+          <Route path="enrollments/:enrollmentId/tasks/:taskId" element={<LearnerTasksPage />} />
+          <Route path="enrollments/:enrollmentId/submissions/:submissionId" element={<LearnerTasksPage />} />
 
           <Route
             path="courses/:courseId/learn"
@@ -233,7 +243,7 @@ function RouteShell() {
 
           <Route path="tasks" element={<LearnerTasksPage />} />
 
-          <Route path="courses/certificates" element={<LearnerCertificatesPage/>}/><Route path="courses/certificates/:courseId" element={<LearnerCertificatesPage/>}/><Route path="certificates" element={<LearnerCertificatesPage/>}/><Route path="certificates/:courseId" element={<LearnerCertificatesPage/>}/><Route path="progress" element={<LearnerProgressPage />} />
+          <Route path="certificates/record/:certificateId" element={<LearnerCertificatesPage/>}/><Route path="courses/certificates" element={<LearnerCertificatesPage/>}/><Route path="courses/certificates/:courseId" element={<LearnerCertificatesPage/>}/><Route path="certificates" element={<LearnerCertificatesPage/>}/><Route path="certificates/:courseId" element={<LearnerCertificatesPage/>}/><Route path="progress" element={<LearnerProgressPage />} />
           <Route path="points" element={<LearnerPointsPage />} />
           <Route path="reviews" element={<LearnerReviewsPage />} />
           <Route
@@ -422,9 +432,9 @@ export default function App() {
   return (
     <PreferencesProvider><AccountSessionProvider><CategoryCatalogProvider><PublicCatalogProvider>
       <BrowserRouter>
-        <LearnerProvider>
+        <FinancialProvider><LearningProvider><LearnerProvider>
           <NotificationsProvider><RouteShell /></NotificationsProvider>
-        </LearnerProvider>
+        </LearnerProvider></LearningProvider></FinancialProvider>
       </BrowserRouter>
     </PublicCatalogProvider></CategoryCatalogProvider></AccountSessionProvider></PreferencesProvider>
   );
