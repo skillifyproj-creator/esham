@@ -445,3 +445,16 @@ html[data-theme="dark"] .instructor-dashboard :is(
 }
 
 .instructor-goal-guidance{padding:24px;margin-block:24px;border:1px solid var(--line,#d5e1e5);border-radius:16px;background:var(--surface,#fff)}.instructor-goal-guidance p{line-height:1.8;margin-block:8px 16px}.instructor-goal-guidance h2{font-size:22px}.instructor-goal-guidance .instructor-button{display:inline-flex}
+
+/* Fixed range of the performance chart (replaces non-functional period buttons). */
+.instructor-dashboard .instructor-period-label {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tint, var(--surface));
+  color: var(--primary-300);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
