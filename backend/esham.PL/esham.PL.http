@@ -1,6 +1,6 @@
 @esham.PL_HostAddress = http://localhost:5206
 
-GET {{esham.PL_HostAddress}}/weatherforecast/
+GET {{esham.PL_HostAddress}}/api/categories
 Accept: application/json
 
 ###

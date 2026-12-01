@@ -69,6 +69,9 @@ public sealed class AppDbContext : IdentityDbContext<ApplicationUser>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        // One account per email, enforced by the database (not only by Identity validation).
+        modelBuilder.Entity<ApplicationUser>().HasIndex(x => x.NormalizedEmail)
+            .HasDatabaseName("EmailIndex").IsUnique().HasFilter("[NormalizedEmail] IS NOT NULL");
         ContentModelConfiguration.Configure(modelBuilder);
         LearningModelConfiguration.Configure(modelBuilder);
         CourseVersionUpdateConfiguration.Configure(modelBuilder);

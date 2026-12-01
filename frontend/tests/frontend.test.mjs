@@ -7,7 +7,7 @@ import { createElement as h } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter, Routes, Route } from 'react-router';
 const server = await createServer({ cacheDir:'node_modules/.vite-tests', optimizeDeps:{noDiscovery:true,include:[]}, server: { middlewareMode: true }, appType: 'custom' });
-let publicCurriculum, unchangedDialog, sharedHeader, publishing, submissions, mediaValidation, videoValidation, accountApi, certificatePolicy, reportPolicy, newPages, adminModules, recommendations, safety, categories, courses, profile, draft, workspace, reviews, providers, learnerPages, learnerNavigation, instructorPages, ledger, courseStorage;
+let publicCurriculum, unchangedDialog, sharedHeader, publishing, submissions, mediaValidation, videoValidation, accountApi, certificatePolicy, reportPolicy, newPages, adminModules, recommendations, safety, categories, courses, profile, draft, workspace, reviews, providers, learnerPages, learnerNavigation, instructorPages, ledger, courseStorage, privacyPage, siteFooter;
 let googleAuth, goalGuidance;
 try {
   publicCurriculum=await server.ssrLoadModule('/src/components/PublicCourseCurriculum.jsx');
@@ -30,6 +30,8 @@ try {
   learnerPages = await Promise.all(['LearnerDashboard','LearnerCoursesPage','LearnerLessonPage','LearnerTasksPage','LearnerProgressPage','LearnerPointsPage','LearnerReviewsPage','LearnerNotificationsPage'].map(name=>server.ssrLoadModule('/src/pages/learner/'+name+'.jsx')));
   learnerNavigation = await server.ssrLoadModule('/src/components/learner/LearnerNavigation.jsx');
   sharedHeader = await server.ssrLoadModule('/src/components/Header.jsx');
+  privacyPage = await server.ssrLoadModule('/src/pages/PrivacyPolicy.jsx');
+  siteFooter = await server.ssrLoadModule('/src/components/Footer.jsx');
   instructorPages = await Promise.all(['InstructorDashboard','InstructorCoursesPage','CreateCoursePage','CourseCurriculumPage','CourseReviewPage','EditLessonPage','InstructorTaskPage','InstructorPerformancePage','InstructorFeedbackPage','InstructorVideoSourcePage','InstructorVideoRecordingSetupPage','InstructorVideoRecordingPage','InstructorVideoPreviewPage','InstructorVideoEditorPage'].map(name=>server.ssrLoadModule('/src/pages/instructor/'+name+'.jsx')));
 } finally { await server.close(); }
 const memory = () => { const values = new Map(); return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key), clear: () => values.clear() }; };
@@ -509,4 +511,14 @@ test('published curriculum uses accessible existing details layout and renders n
  const course={lessons:1,taskCount:1,curriculum:[{id:'section',title:{ar:'????? ???????',en:'Published section'},lessons:[{id:'lesson',title:{ar:'????? ???????',en:'Published lesson'},contentType:'video',storageKey:'PRIVATE_SECRET',videoUrl:'PRIVATE_SECRET'}]}]};
  for(const language of ['ar','en']){localStorage.setItem('esham-language',language);const html=renderToString(h(providers[0].PreferencesProvider,null,h(publicCurriculum.default,{course})));
  assert.ok(html.includes('<details'));assert.ok(html.includes('<summary>'));assert.ok(html.includes(course.curriculum[0].lessons[0].title[language]));assert.ok(!html.includes('PRIVATE_SECRET'));assert.ok(!html.includes('<video'));}
+});
+test('privacy policy renders in both languages, names third-party processing and is linked from the footer', () => {
+  for (const language of ['ar', 'en']) {
+    localStorage.setItem('esham-language', language);
+    const html = renderToString(h(providers[0].PreferencesProvider, null, h(MemoryRouter, null, h(privacyPage.default))));
+    assert.ok(html.includes(language === 'ar' ? 'سياسة الخصوصية' : 'Privacy policy'), language);
+    for (const term of ['Gemini', 'DeepSeek', 'Esham.Identity', 'mailto:']) assert.ok(html.includes(term), language + ' ' + term);
+    const footer = renderToString(h(providers[0].PreferencesProvider, null, h(MemoryRouter, null, h(siteFooter.default))));
+    assert.ok(footer.includes('href="/privacy-policy"'), language);
+  }
 });

@@ -50,9 +50,12 @@ public sealed class CatalogSeedTests
         await DemoCourseSeeder.SeedAsync(db, users, roles, categories);
         var demo = await users.FindByIdAsync(DemoCourseSeeder.OwnerId); Assert.NotNull(demo); Assert.Null(demo.PasswordHash);
         Assert.True(await users.IsLockedOutAsync(demo)); Assert.True(await users.IsInRoleAsync(demo, "Instructor"));
-        var published = await new CourseService(db).GetPublicAsync(); Assert.Equal(12, published.Count);
+        // Demo courses are published in the database but hidden from the public catalog.
+        Assert.Empty(await new CourseService(db).GetPublicAsync());
+        Assert.Equal(esham.BLL.DTOs.ServiceFailure.NotFound, (await new CourseService(db).GetPublicAsync(DemoCourseSeeder.Id(3, 0))).Failure);
+        var published = await db.CourseVersions.Where(x => x.Course.OwnerUserId == DemoCourseSeeder.OwnerId && x.Course.PublishedVersionId == x.Id).ToListAsync(); Assert.Equal(12, published.Count);
         foreach (var category in categories.Values) Assert.Equal(2, published.Count(x => x.CategoryId == category));
-        Assert.All(published, x => { Assert.Equal(DemoCourseSeeder.OwnerId, x.Instructor.Id); Assert.StartsWith("[Demo]", x.TitleEn); });
+        Assert.All(published, x => Assert.StartsWith("[Demo]", x.TitleEn));
         var version = await db.CourseVersions.SingleAsync(x => x.Id == DemoCourseSeeder.Id(4, 0)); version.TitleEn = "[Demo] Preserved edit"; await db.SaveChangesAsync();
         await DemoCourseSeeder.SeedAsync(db, users, roles, categories);
         Assert.Equal(13, await db.Courses.CountAsync()); Assert.Equal(13, await db.CourseVersions.CountAsync());

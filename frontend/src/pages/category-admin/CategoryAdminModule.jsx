@@ -1,6 +1,7 @@
 import CourseReviewActivityPage from '../shared/CourseReviewActivityPage';
 import { Navigate, Outlet } from 'react-router';
 import { useAccountSession } from '../../context/AccountSessionContext';
+import AccountGateStatus from '../../components/shared/AccountGateStatus';
 import { usePreferences } from '../../context/PreferencesContext';
 import AdminWorkspace from '../../components/admin/AdminWorkspace';
 import AccountNotificationsPage from '../shared/NotificationsPage';
@@ -9,7 +10,7 @@ import '../../styles/category-admin.css';
 export function CategoryAdminProvider() {
  const account=useAccountSession(),{language}=usePreferences();
  if(account.status==='anonymous')return <Navigate to="/login" replace/>;
- if(account.status!=='authenticated')return <p role="status">{language==='ar'?'جارٍ التحقق من الحساب…':'Checking account…'}</p>;
+ if(account.status!=='authenticated')return <AccountGateStatus account={account}/>;
  if(!account.session.profile.roles?.includes('CategoryAdmin'))return <p role="alert">{language==='ar'?'هذه الصفحة لمدير التصنيف فقط.':'CategoryAdmin membership is required.'}</p>;
  return <Outlet/>;
 }

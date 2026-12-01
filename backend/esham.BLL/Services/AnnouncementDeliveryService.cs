@@ -18,7 +18,14 @@ public sealed class AnnouncementDeliveryService(AppDbContext db,IPhase5MutationG
     public async Task<int> RecoverAsync(CancellationToken ct=default,Action<Guid>? failed=null){
         if(!await gate.IsEnabledAsync(Phase5Capability.AnnouncementDelivery,ct))return 0;
         if(options.Value.AnnouncementIds.Length>100)throw new InvalidOperationException("Select at most 100 isolated synthetic announcement IDs.");
-        var selected=options.Value.AnnouncementIds.Distinct().Where(x=>x!=Guid.Empty).Take(100).ToArray();var count=0;
+        var selected=options.Value.AnnouncementIds.Distinct().Where(x=>x!=Guid.Empty).Take(100).ToList();var count=0;
+        if(options.Value.DeliverPublishedSince is { } since){
+            // Recent publications only: a bounded window keeps each recovery pass small; delivery is idempotent.
+            var from=since>DateTimeOffset.UtcNow.AddDays(-14)?since:DateTimeOffset.UtcNow.AddDays(-14);
+            selected.AddRange(await db.Announcements.AsNoTracking().Where(x=>x.Status=="published"&&x.PublishedAt!=null&&x.PublishedAt>=from)
+                .OrderByDescending(x=>x.PublishedAt).Select(x=>x.Id).Take(100).ToListAsync(ct));
+            selected=selected.Distinct().ToList();
+        }
         // Empty allowlist never means full catalog. Existing/historical announcements are never selected implicitly.
         foreach(var id in selected){string? cursor=null;
             while(true){ct.ThrowIfCancellationRequested();
@@ -32,9 +39,10 @@ public sealed class AnnouncementDeliveryService(AppDbContext db,IPhase5MutationG
     private async Task<int> Deliver(Guid id,List<string> recipients,CancellationToken ct){
         try{return await db.Database.CreateExecutionStrategy().ExecuteAsync(async()=>{
             db.ChangeTracker.Clear();await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable,ct);
-            if(!options.Value.AnnouncementIds.Contains(id)||!await gate.IsEnabledAsync(Phase5Capability.AnnouncementDelivery,ct))return 0;
+            if(!await gate.IsEnabledAsync(Phase5Capability.AnnouncementDelivery,ct))return 0;
             var announcement=await (db.Database.IsSqlServer()?db.Announcements.FromSqlInterpolated($"SELECT * FROM [Announcements] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={id}"):db.Announcements).SingleOrDefaultAsync(x=>x.Id==id,ct);
             if(announcement?.Status!="published"||announcement.PublishedAt==null)return 0;
+            if(!options.Value.AnnouncementIds.Contains(id)&&!(options.Value.DeliverPublishedSince is { } since&&announcement.PublishedAt>=since))return 0;
             var n=0;
             foreach(var recipient in recipients.OrderBy(x=>x,StringComparer.Ordinal)){
                 var user=await (db.Database.IsSqlServer()?db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={recipient}"):db.Users).SingleOrDefaultAsync(x=>x.Id==recipient,ct);

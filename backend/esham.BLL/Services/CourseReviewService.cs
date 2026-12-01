@@ -12,6 +12,12 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
     private static ServiceResult<T> Fail<T>(ServiceFailure failure, string message) => ServiceResult<T>.Fail(failure, message);
     private Task<bool> Assigned(CourseActor actor, Guid categoryId, CancellationToken ct) =>
         db.CategoryAdminAssignments.AnyAsync(x => x.UserId == actor.UserId && x.CategoryId == categoryId && x.IsActive, ct);
+    // Assigned CategoryAdmin decides. When a category has no active CategoryAdmin, GeneralAdmin decides instead,
+    // so submissions in unassigned categories are never stuck in review.
+    private async Task<bool> MayDecide(CourseActor actor, Guid categoryId, CancellationToken ct) =>
+        actor.IsCategoryAdmin && await Assigned(actor, categoryId, ct)
+        || actor.IsGeneralAdmin && !await db.CategoryAdminAssignments.AnyAsync(x => x.CategoryId == categoryId && x.IsActive, ct);
+    private static string DecisionRole(CourseActor actor) => actor.IsCategoryAdmin || !actor.IsGeneralAdmin ? "CATEGORYADMIN" : "GENERALADMIN";
     private async Task<bool> CanRead(Course course, CourseVersion version, CourseActor actor, CancellationToken ct) =>
         !string.IsNullOrWhiteSpace(actor.UserId) && (actor.IsGeneralAdmin || actor.IsInstructor && course.OwnerUserId == actor.UserId
             || actor.IsCategoryAdmin && version.SubmittedAt != null && await Assigned(actor, version.CategoryId, ct));
@@ -65,8 +71,8 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
         return ServiceResult<CourseReviewSnapshot>.Ok(new(courseId, course.OwnerUserId, course.PublishedVersionId, CourseService.Map(version),
             sections.Select(x => CurriculumService.Map(x, course.OwnerUserId)).ToList(), tasks.Select(CourseTaskService.Map).ToList(),
             await new CourseSubmissionEligibilityService(db).EvaluateAsync(version, course.OwnerUserId, course.PublishedVersionId, ct), decisions, media,
-            actor.IsCategoryAdmin && course.OwnerUserId != actor.UserId && version.ReviewStatus == "pending"
-                && version.SubmittedAt != null && course.DraftVersionId == version.Id && await Assigned(actor, version.CategoryId, ct)));
+            (actor.IsCategoryAdmin || actor.IsGeneralAdmin) && course.OwnerUserId != actor.UserId && version.ReviewStatus == "pending"
+                && version.SubmittedAt != null && course.DraftVersionId == version.Id && await MayDecide(actor, version.CategoryId, ct)));
     }
     private async Task<ServiceResult<Guid>> Change(Guid courseId, Func<Course, Task<ServiceResult<Guid>>> action, CancellationToken ct,
         CourseActor? mutationActor = null, string requiredRole = "INSTRUCTOR")
@@ -86,7 +92,8 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             {
                 if (string.IsNullOrWhiteSpace(actor.UserId)
                     || requiredRole == "INSTRUCTOR" && (!actor.IsInstructor || course.OwnerUserId != actor.UserId)
-                    || requiredRole == "CATEGORYADMIN" && !actor.IsCategoryAdmin)
+                    || requiredRole == "CATEGORYADMIN" && !actor.IsCategoryAdmin
+                    || requiredRole == "GENERALADMIN" && !actor.IsGeneralAdmin)
                     return Fail<Guid>(ServiceFailure.Forbidden, "Current operation authority is required.");
                 var user = await (db.Database.IsSqlServer()
                     ? db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id]={actor.UserId}")
@@ -143,9 +150,9 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
         {
             var version = await db.CourseVersions.SingleOrDefaultAsync(x => x.Id == versionId && x.CourseId == courseId, ct);
             if (version == null) return Fail<Guid>(ServiceFailure.NotFound, "Submitted version not found.");
-            // Existing product policy: CategoryAdmin decides, GeneralAdmin has oversight only.
-            if (!actor.IsCategoryAdmin || course.OwnerUserId == actor.UserId || !await Assigned(actor, version.CategoryId, ct))
-                return Fail<Guid>(ServiceFailure.Forbidden, "Only an assigned CategoryAdmin other than the owner may decide.");
+            // Assigned CategoryAdmin decides; GeneralAdmin decides only for categories with no active CategoryAdmin.
+            if (course.OwnerUserId == actor.UserId || !await MayDecide(actor, version.CategoryId, ct))
+                return Fail<Guid>(ServiceFailure.Forbidden, "Only an assigned CategoryAdmin (or GeneralAdmin when the category has none) other than the owner may decide.");
             if (version.ReviewStatus != "pending" || version.SubmittedAt == null || course.DraftVersionId != versionId)
                 return Fail<Guid>(ServiceFailure.Conflict, "This version is no longer pending. Reload the submission.");
             if (request.Decision is not ("approved" or "rejected" or "changes_requested")
@@ -184,7 +191,7 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             }
             Log(course, version, actor, "course." + request.Decision, "pending", request.Comment?.Trim());
             return ServiceResult<Guid>.Ok(version.Id);
-        }, ct, actor, "CATEGORYADMIN");
+        }, ct, actor, DecisionRole(actor));
     public Task<ServiceResult<Guid>> ReviseAsync(Guid courseId, CourseActor actor, VersionActionRequest request, CancellationToken ct = default) =>
         Change(courseId, async course =>
         {

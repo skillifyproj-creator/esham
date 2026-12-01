@@ -32,7 +32,7 @@ export default function InstructorCoursesPage() {
       description: { ar: '', en: '' }, reviewStatus: { ar: reviewStatusLabel(x.reviewStatus, 'ar'), en: reviewStatusLabel(x.reviewStatus, 'en') },
       courseStatus: x.reviewStatus === 'approved' && x.publishedVersionId === x.draftVersionId ? 'published' : x.reviewStatus === 'changes_requested' ? 'rejected' : x.reviewStatus || 'draft', level: { ar: x.level || '', en: x.level || '' },
       updatedAt: x.updatedAt, learners: null, progress: null,
-    })));}).catch(error => { if (!controller.signal.aborted) setLoadError(error.message); })
+    })));}).catch(error => { if (!controller.signal.aborted) setLoadError(['unconfigured', 'response'].includes(error.code) || !error.status ? (language === 'ar' ? 'تعذّر الاتصال بخدمة الدورات. حاول مجددًا لاحقًا.' : 'Unable to reach the course service. Please try again later.') : error.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [account]);

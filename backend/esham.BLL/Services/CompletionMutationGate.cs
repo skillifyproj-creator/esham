@@ -10,6 +10,7 @@ public sealed class CourseCompletionOptions
 {
     public bool Enabled { get; set; }
     public string? ApprovedIsolatedDatabase { get; set; }
+    public string? ApprovedHostedDatabase { get; set; } // See HostedMutationTarget.
     public bool RecoveryEnabled { get; set; }
 }
 public sealed class CompletionMutationGate(AppDbContext db, IOptions<CourseCompletionOptions> options) : ICompletionMutationGate
@@ -17,6 +18,7 @@ public sealed class CompletionMutationGate(AppDbContext db, IOptions<CourseCompl
     public const string Catalog = "Esham_AccountTests_Phase1_20261114";
     public async Task<bool> IsEnabledAsync(CancellationToken ct = default)
     {
+        if (options.Value.Enabled && await HostedMutationTarget.MatchesAsync(db, options.Value.ApprovedHostedDatabase, ct)) return true;
         if (!options.Value.Enabled || options.Value.ApprovedIsolatedDatabase != Catalog || !db.Database.IsSqlServer()) return false;
         var target = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
         if (!target.DataSource.Equals(@"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase)

@@ -1,7 +1,6 @@
 import WorkspaceNavigation from '../shared/WorkspaceNavigation';
 import { usePreferences } from '../../context/PreferencesContext';
 import { learnerCopy } from '../../i18n/learnerCopy';
-import { learnerDemo } from '../../data/learnerDemo';
 
 export default function LearnerNavigation() {
   const { language } = usePreferences();
@@ -15,5 +14,5 @@ export default function LearnerNavigation() {
     { to: '/learner/progress', label: t('تقدّم التعلّم', 'Learning progress'), icon: 'chart' },
     { to: '/learner/reviews', label: t('التقييمات', 'Reviews'), icon: 'star' },
   ];
-  return <WorkspaceNavigation role="learner" name={learnerDemo.name[language]} links={links} activityLabel={t('نشاطي', 'My activity')}/>;
+  return <WorkspaceNavigation role="learner" name={language === 'ar' ? 'حسابي' : 'My account'} links={links} activityLabel={t('نشاطي', 'My activity')}/>;
 }

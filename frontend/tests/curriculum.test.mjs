@@ -107,3 +107,23 @@ test('cover-only course saves preserve unrelated metadata and localized objectiv
   assert.deepEqual(changedCourseDraftFields({ ...payload, coverMediaAssetId: 'real-cover' }, stored), { coverMediaAssetId: 'real-cover' });
   assert.deepEqual(changedCourseDraftFields({ ...payload, titleAr: 'Edited title' }, stored), { titleAr: 'Edited title' });
 });
+test('course reads retry once after a network or gateway failure; writes and aborted reads are never repeated', async () => {
+  const original = globalThis.fetch;
+  try {
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; if (calls === 1) throw new TypeError('Failed to fetch'); return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+    assert.deepEqual(await courseRequest('/courses/public'), []); assert.equal(calls, 2);
+    calls = 0;
+    globalThis.fetch = async () => { calls++; return calls === 1 ? new Response('', { status: 503 }) : new Response('[1]', { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+    assert.deepEqual(await courseRequest('/courses/public'), [1]); assert.equal(calls, 2);
+    calls = 0;
+    globalThis.fetch = async () => { calls++; throw new TypeError('Failed to fetch'); };
+    await assert.rejects(courseRequest('/courses', { titleEn: 'x' }, 'POST')); assert.equal(calls, 1);
+    calls = 0;
+    const controller = new AbortController(); controller.abort();
+    await assert.rejects(courseRequest('/courses/public', undefined, 'GET', controller.signal)); assert.equal(calls, 1);
+    calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response('', { status: 503 }); };
+    await assert.rejects(courseRequest('/courses/public'), error => error.status === 503); assert.equal(calls, 2);
+  } finally { globalThis.fetch = original; }
+});

@@ -9,11 +9,13 @@ public sealed class LearningProgressOptions
 {
     public bool Enabled { get; set; }
     public string? ApprovedIsolatedDatabase { get; set; }
+    public string? ApprovedHostedDatabase { get; set; } // See HostedMutationTarget.
 }
 public sealed class LearningProgressWriteGate(AppDbContext db, IOptions<LearningProgressOptions> options) : ILearningProgressWriteGate
 {
     public async Task<bool> IsEnabledAsync(CancellationToken ct = default)
     {
+        if (options.Value.Enabled && await HostedMutationTarget.MatchesAsync(db, options.Value.ApprovedHostedDatabase, ct)) return true;
         if (!options.Value.Enabled || options.Value.ApprovedIsolatedDatabase != "Esham_AccountTests_Phase1_20261114" || !db.Database.IsSqlServer()) return false;
         var target = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
         if (!string.Equals(target.DataSource, @"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase)

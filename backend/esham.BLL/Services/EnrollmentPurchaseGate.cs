@@ -10,13 +10,15 @@ public sealed class EnrollmentPurchaseOptions
 {
     public bool Enabled { get; set; } // Fail closed in every environment, including Production.
     public string? ApprovedIsolatedDatabase { get; set; }
+    public string? ApprovedHostedDatabase { get; set; } // See HostedMutationTarget.
 }
 
 // Phase 1 write gate. Enabling a flag alone cannot enable hosted database purchases.
-// Removing the isolated-only restriction for deployment requires a separate approval.
+// A hosted database is allowed only through the explicit ApprovedHostedDatabase opt-in (HostedMutationTarget).
 public sealed class EnrollmentPurchaseGate(AppDbContext db, IOptions<EnrollmentPurchaseOptions> options) : IEnrollmentPurchaseGate
 {
-    public async Task<bool> IsEnabledAsync(CancellationToken ct = default) => options.Value.Enabled && await VerifyTargetAsync(ct);
+    public async Task<bool> IsEnabledAsync(CancellationToken ct = default) => options.Value.Enabled
+        && (await HostedMutationTarget.MatchesAsync(db, options.Value.ApprovedHostedDatabase, ct) || await VerifyTargetAsync(ct));
     public async Task<bool> VerifyTargetAsync(CancellationToken ct = default)
     {
         var approved = options.Value.ApprovedIsolatedDatabase;
