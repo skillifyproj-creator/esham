@@ -8,8 +8,12 @@ using esham.PL.Endpoints;
 using esham.PL.Development;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using esham.PL.Hosting;
 
 var builder = WebApplication.CreateBuilder(args);
+// Private per-environment settings deployed with the app but never committed (see .gitignore).
+builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.secrets.json", optional: true, reloadOnChange: false);
+builder.AddPublicHosting();
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -126,6 +130,7 @@ builder.Services.AddScoped<ICourseVersionUpdates, CourseVersionUpdates>();
 builder.Services.AddScoped<ICourseCoverService, CourseCoverService>();
 // Explicit configuration is required outside Development; files are never exposed by static middleware.
 var mediaRoot = builder.Configuration["Media:StorageRoot"];
+if (!string.IsNullOrWhiteSpace(mediaRoot)) mediaRoot = esham.PL.Hosting.PublicHosting.Resolve(builder.Environment, mediaRoot);
 if (string.IsNullOrWhiteSpace(mediaRoot) && builder.Environment.IsDevelopment())
     mediaRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "../storage/media"));
 builder.Services.AddSingleton<IMediaStorage>(_ => new esham.PL.Storage.LocalMediaStorage(
@@ -139,6 +144,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Name = "Esham.Identity";
     AccountCookieValidation.Configure(options);
     options.Cookie.HttpOnly = true;
+    // Site-wide path: behind the /backend proxy the AI gateway (/ai) must also receive the session cookie.
+    options.Cookie.Path = "/";
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
@@ -191,6 +198,7 @@ await using (var catalogScope = app.Services.CreateAsyncScope())
             catalogScope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), categories);
 }
 
+app.UsePublicHosting();
 app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.

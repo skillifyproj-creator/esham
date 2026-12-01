@@ -1,0 +1,30 @@
+# Render Blueprint for the Esham AI gateway (assistant + video review behind one service).
+# Secrets are marked sync:false so Render asks for them in the dashboard; never commit their values.
+services:
+  - type: web
+    name: esham-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ai/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CHAT_PROVIDER
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_MODEL
+        sync: false
+      # Website origin, e.g. https://esham.netlify.app
+      - key: PUBLIC_ORIGIN
+        sync: false
+      # API session endpoint, e.g. https://esham-api.runasp.net/auth/session
+      - key: BACKEND_SESSION_URL
+        sync: false

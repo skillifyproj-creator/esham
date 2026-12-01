@@ -98,3 +98,7 @@ ai/data/raw/
 **/persisted-invariants.json
 **/browser-results.json
 **/.phase3-journal/
+
+# Backend publish output (contains private production settings).
+backend/publish/
+backend/esham-api.zip
