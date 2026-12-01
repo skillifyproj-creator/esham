@@ -3,5 +3,12 @@
   command = "npm run build"
   publish = "frontend/dist"
 
+# Public build settings only (never secrets). The site proxies /backend/* and /ai/*
+# to ESHAM_BACKEND_ORIGIN and ESHAM_AI_ORIGIN, which are set in the Netlify site's
+# environment variables; frontend/scripts/netlify-redirects.mjs writes the rules.
 [build.environment]
   NODE_VERSION = "22"
+  VITE_API_BASE_URL = "/backend"
+  VITE_GOOGLE_AUTH_ENABLED = "true"
+  VITE_ASSISTANT_API_URL = "/ai/assistant"
+  VITE_VIDEO_REVIEW_API_URL = "/ai"

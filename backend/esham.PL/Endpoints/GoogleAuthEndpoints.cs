@@ -23,7 +23,8 @@ public static class GoogleAuthEndpoints
             if (target is null) return Results.BadRequest();
             var schemes = await signIn.GetExternalAuthenticationSchemesAsync();
             if (!schemes.Any(x => x.Name == Provider)) return Results.Redirect(target + "?error=unavailable");
-            var finish = "/auth/google/finish?returnTo=" + Uri.EscapeDataString(target);
+            // PathBase keeps the finish step on the API when it is served behind the website proxy (/backend).
+            var finish = context.Request.PathBase + "/auth/google/finish?returnTo=" + Uri.EscapeDataString(target);
             var properties = signIn.ConfigureExternalAuthenticationProperties(Provider, finish);
             return Results.Challenge(properties, [Provider]);
         }).AllowAnonymous().RequireRateLimiting("authentication").WithName("StartGoogleSignIn");

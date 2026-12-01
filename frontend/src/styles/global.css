@@ -521,6 +521,14 @@ textarea:focus-visible {
   margin-top: 24px;
 }
 
+/* Shared action row used across many pages (not only the account page). */
+.account-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 
 /* =========================================================
    HEADER
