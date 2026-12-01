@@ -25,6 +25,7 @@ services:
       # Website origin, e.g. https://esham.netlify.app
       - key: PUBLIC_ORIGIN
         sync: false
-      # API session endpoint, e.g. https://esham-api.runasp.net/auth/session
+      # Session endpoint through the website proxy (stays https even if the API host is http),
+      # e.g. https://charming-empanada-14c0df.netlify.app/backend/auth/session
       - key: BACKEND_SESSION_URL
         sync: false

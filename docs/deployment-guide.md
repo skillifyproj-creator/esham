@@ -47,7 +47,7 @@
    | `GEMINI_API_KEY` / `GEMINI_MODEL` | مفتاح Gemini والنموذج |
    | `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` | عند استخدام DeepSeek |
    | `PUBLIC_ORIGIN` | `https://esham.netlify.app` |
-   | `BACKEND_SESSION_URL` | `https://esham-api.runasp.net/auth/session` |
+   | `BACKEND_SESSION_URL` | `https://<موقع-Netlify>/backend/auth/session` (عبر Netlify ليبقى الاتصال مشفّرًا حتى لو كان الباك http) |
 
 4. بعد البناء يظهر العنوان، مثل `https://esham-ai.onrender.com`. تحقق من `.../health`.
 5. الخطة المجانية تنام بعد 15 دقيقة دون استخدام؛ أول طلب بعدها يأخذ نحو دقيقة.
@@ -58,7 +58,7 @@
 
    | المتغير | القيمة |
    |---|---|
-   | `ESHAM_BACKEND_ORIGIN` | `https://esham-api.runasp.net` |
+   | `ESHAM_BACKEND_ORIGIN` | `http://esham-api.runasp.net` (أو https إذا فُعّلت الشهادة) |
    | `ESHAM_AI_ORIGIN` | `https://esham-ai.onrender.com` |
 
 2. **Deploys ← Trigger deploy**. سكربت `frontend/scripts/netlify-redirects.mjs` يكتب قواعد التحويل تلقائيًا.
@@ -82,3 +82,8 @@
 - عند تغيير الكود: Netlify وRender ينشران تلقائيًا من `main`؛ الباك يحتاج تشغيل `Publish-Backend.ps1` ورفع الملف من جديد.
 - ملفات الدورات والفيديو تُحفظ على MonsterASP في `App_Data/media`، ومفاتيح الجلسات في `App_Data/keys`. لا تحذف `App_Data` عند إعادة الرفع.
 - الإعدادات العامة فقط في `netlify.toml`؛ لا تضع أي مفتاح في متغيرات `VITE_*`.
+
+## الباك بدون https (الخطة المجانية في MonsterASP)
+
+الخطة المجانية لا تفعّل https تلقائيًا. الموقع يبقى https للزوار عبر Netlify، و`ESHAM_BACKEND_ORIGIN` يقبل `http://esham-api.runasp.net`؛ فقط الاتصال الداخلي بين Netlify والباك غير مشفّر. لتشفيره لاحقًا: افتح تذكرة دعم في MonsterASP لطلب https، ثم غيّر المتغير إلى https وأعد النشر.
+خدمة الذكاء الاصطناعي تتصل بالجلسة عبر عنوان Netlify (`https://<موقع-Netlify>/backend/auth/session`)، لذلك لا تحتاج `ALLOW_INTERNAL_HTTP`.

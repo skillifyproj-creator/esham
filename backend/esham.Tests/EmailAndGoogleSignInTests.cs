@@ -90,4 +90,21 @@ public sealed class EmailAndGoogleSignInTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Frontend:PublicOrigin"] = "http://localhost:5174" }).Build();
         Assert.Equal(expected, GoogleAuthEndpoints.ValidReturnTo(returnTo, configuration));
     }
+
+    [Theory]
+    [InlineData(null, "access_denied", "denied")]
+    [InlineData("Access was denied by the resource owner or by the remote server.", null, "google")]
+    [InlineData("Correlation failed.", null, "expired")]
+    [InlineData("The oauth state was missing or invalid.", null, "expired")]
+    [InlineData("OAuth token endpoint failure", null, "google")]
+    public void Google_callback_failures_map_to_short_user_facing_codes(string? failure, string? providerError, string expected) =>
+        Assert.Equal(expected, GoogleAuthEndpoints.RemoteFailureCode(failure, providerError));
+
+    [Fact]
+    public void Failed_callback_falls_back_to_the_configured_website_completion_page()
+    {
+        var configured = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Frontend:PublicOrigin"] = "https://esham.example/" }).Build();
+        Assert.Equal("https://esham.example/auth/google/complete", GoogleAuthEndpoints.DefaultReturnTo(configured));
+        Assert.Null(GoogleAuthEndpoints.DefaultReturnTo(new ConfigurationBuilder().Build()));
+    }
 }

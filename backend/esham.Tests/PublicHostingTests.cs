@@ -11,8 +11,14 @@ public sealed class PublicHostingTests
 {
     private static async Task<(string Scheme, string Host, string PathBase, string? Ip)> Run(string? publicOrigin, Action<HttpContext>? arrange = null, bool production = false)
     {
-        var builder = WebApplication.CreateBuilder();
-        if (production) builder.Environment.EnvironmentName = "Production";
+        // Isolated content root: do not load the API's real appsettings.*.json from the test output folder.
+        // Unconfigured hosting is only allowed in Development (production requires the public origin).
+        var root = Directory.CreateTempSubdirectory("esham-hosting-test").FullName;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ContentRootPath = root,
+            EnvironmentName = production ? "Production" : "Development",
+        });
         if (publicOrigin != null) builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Frontend:PublicOrigin"] = publicOrigin,

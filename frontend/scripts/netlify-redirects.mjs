@@ -9,16 +9,19 @@ import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 
-export function origin(name, value) {
+// allowHttp: the backend host may be plain http (e.g. a free MonsterASP site without a certificate).
+// Visitors still use the website over https; only the Netlify -> API hop is unencrypted.
+export function origin(name, value, { allowHttp = false } = {}) {
   if (!value) return null;
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== ''))
-    throw new Error(`${name} must be an https origin such as https://example.com`);
+  const scheme = url.protocol === 'https:' || (allowHttp && url.protocol === 'http:');
+  if (!scheme || url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== ''))
+    throw new Error(`${name} must be an ${allowHttp ? 'http(s)' : 'https'} origin such as https://example.com`);
   return url.origin;
 }
 
 export function redirects(env) {
-  const backend = origin('ESHAM_BACKEND_ORIGIN', env.ESHAM_BACKEND_ORIGIN);
+  const backend = origin('ESHAM_BACKEND_ORIGIN', env.ESHAM_BACKEND_ORIGIN, { allowHttp: true });
   const ai = origin('ESHAM_AI_ORIGIN', env.ESHAM_AI_ORIGIN);
   return [
     backend && `/backend/*  ${backend}/:splat  200!`,

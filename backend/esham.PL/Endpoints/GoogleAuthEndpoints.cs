@@ -36,6 +36,8 @@ public static class GoogleAuthEndpoints
             // PathBase keeps the finish step on the API when it is served behind the website proxy (/backend).
             var finish = context.Request.PathBase + "/auth/google/finish?returnTo=" + Uri.EscapeDataString(target);
             var properties = signIn.ConfigureExternalAuthenticationProperties(Provider, finish);
+            // Kept in the protected state so a failed callback can still return the user to the website.
+            properties.Items["returnTo"] = target;
             return Results.Challenge(properties, [Provider]);
         }).AllowAnonymous().RequireRateLimiting("authentication").WithName("StartGoogleSignIn");
 
@@ -153,6 +155,20 @@ public static class GoogleAuthEndpoints
         }
         return null;
     }
+
+    // Short, non-sensitive error code for a failed Google callback (shown to the user by the website).
+    public static string RemoteFailureCode(string? failure, string? providerError)
+    {
+        if (string.Equals(providerError, "access_denied", StringComparison.OrdinalIgnoreCase)
+            || failure?.Contains("access_denied", StringComparison.OrdinalIgnoreCase) == true) return "denied";
+        if (failure?.Contains("Correlation", StringComparison.OrdinalIgnoreCase) == true
+            || failure?.Contains("state", StringComparison.OrdinalIgnoreCase) == true) return "expired";
+        return "google";
+    }
+
+    // Website sign-in completion page for the configured frontend origin (used when the callback state is lost).
+    public static string? DefaultReturnTo(IConfiguration configuration) =>
+        GetFrontendOrigin(configuration) is string origin ? origin + "/auth/google/complete" : null;
 
     // Only the configured frontend origin is accepted, preventing open redirects.
     public static string? ValidReturnTo(string? returnTo, IConfiguration configuration)

@@ -34,3 +34,10 @@ test('large public catalogs use a validated bounded prefix and cancel the unread
  const response=new Response(new ReadableStream({pull(controller){if(offset>=bytes.length)return controller.close();controller.enqueue(bytes.slice(offset,offset+123));offset+=123;},cancel(){cancelled=true;}}),{headers:{'Content-Type':'application/json'}});
  const catalog=await backendCatalog('https://backend.example/auth/session',{fetcher:async()=>response})();assert.equal(catalog.length,200);assert.ok(cancelled);assert.ok(offset<bytes.length+123);
 });
+test('catalog URL keeps a reverse-proxy prefix from the session URL', async () => {
+  const seen = [];
+  for (const session of ['https://site.example/backend/auth/session', 'https://api.example/auth/session']) {
+    await backendCatalog(session, { fetcher: async url => { seen.push(String(url)); return new Response('[]'); } })();
+  }
+  assert.deepEqual(seen, ['https://site.example/backend/api/courses/public', 'https://api.example/api/courses/public']);
+});
