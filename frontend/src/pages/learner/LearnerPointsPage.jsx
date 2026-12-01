@@ -10,6 +10,7 @@ export default function LearnerPointsPage() {
   const pages=Math.max(1,Math.ceil(data.historyTotal/20));
   return <main className="learner-dashboard learner-wallet"><div className="container">
     <header className="learner-welcome"><div><h1>{t('محفظة النقاط','Points wallet')}</h1><p>{t('رصيدك وحركاتك محفوظة في حسابك عند تغيير نوع الحساب.','Your balance and transactions remain on your account when your account type changes.')}</p></div><Link className="button button-outline" to="/courses">{t('استكشف الدورات','Explore courses')}</Link></header>
+    {!data.accountId && <section className="learner-panel"><p role="status">{t('سجّل الدخول لعرض رصيدك. يحصل كل حساب جديد على 20 نقطة ترحيبية بعد إكمال إعداده.','Sign in to view your balance. Every new account receives 20 welcome points after completing setup.')}</p><Link className="button" to="/login">{t('تسجيل الدخول','Sign in')}</Link></section>}
     {data.loading && <p role="status">{t('جارٍ تحميل المحفظة…','Loading wallet…')}</p>}
     {data.error && <section className="learner-panel"><p role="alert">{financialMessage(data.error,language)}</p><button className="button" onClick={data.refresh}>{t('إعادة المحاولة','Retry')}</button></section>}
     <div className="wallet-hero"><section className="learner-panel wallet-balance"><h2>{t('الرصيد المتاح','Available balance')}</h2><p className="wallet-number"><strong>{data.balance ?? '—'}</strong><span>{t('نقطة','points')}</span></p></section>

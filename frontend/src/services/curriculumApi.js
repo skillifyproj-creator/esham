@@ -1,11 +1,19 @@
 import { apiBase } from './accountApi.js';
 
+const transientStatus = new Set([502, 503, 504]);
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 export async function courseRequest(path, body, method = 'GET', signal) {
-  const response = await fetch(`${apiBase}/api${path}`, {
+  const send = () => fetch(`${apiBase}/api${path}`, {
     method, credentials: 'include', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+  let response;
+  // Reads are retried once after a brief network or gateway failure; writes are never repeated automatically.
+  try { response = await send(); }
+  catch (error) { if (method !== 'GET' || signal?.aborted) throw error; await pause(600); response = await send(); }
+  if (method === 'GET' && transientStatus.has(response.status) && !signal?.aborted) { await pause(600); response = await send(); }
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(Object.values(data?.errors || {}).flat().join(' ') || data?.title || `Request failed (${response.status})`);
@@ -13,6 +21,9 @@ export async function courseRequest(path, body, method = 'GET', signal) {
     error.code = typeof data?.code === 'string' ? data.code : null;
     throw error;
   }
+  // A 200 HTML page means the request reached the website, not the API.
+  if (/text\/html/i.test(response.headers?.get?.('content-type') || ''))
+    throw Object.assign(new Error('The course service returned an invalid response.'), { status: response.status, code: 'response' });
   return data;
 }
 export const curriculumPath = courseId => `/courses/${courseId}/draft/sections`;

@@ -158,7 +158,9 @@ public sealed class CourseService(AppDbContext db) : ICourseService
             course.DraftVersion is null ? null : Map(course.DraftVersion), course.PublishedVersion is null ? null : Map(course.PublishedVersion),
             course.SafetyStatus, course.EnrollmentPaused, course.CreatedAt, course.UpdatedAt, Convert.ToBase64String(course.RowVersion)));
     }
+    // Seeded demo courses ("[تجريبي]") stay in the database for administrators but are never shown publicly.
     private IQueryable<Course> PublicQuery() => db.Courses.AsNoTracking().Where(x => x.PublishedVersion != null
+        && x.OwnerUserId != DemoCourseSeeder.OwnerId
         && x.PublishedVersion.ReviewStatus == CourseReviewStatuses.Approved
         && x.SafetyStatus == CourseSafetyStatuses.Active && EducationalCategories.Visible(db).Any(c => c.Id == x.PublishedVersion.CategoryId));
     private static readonly Expression<Func<Course, PublicCourseResponseDto>> PublicProjection = x => new(

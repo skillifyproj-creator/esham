@@ -38,11 +38,32 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     })
     .AddEntityFrameworkStores<AppDbContext>()
     .AddDefaultTokenProviders();
+// Google sign-in is enabled only when Authentication:Google:ClientId/ClientSecret are configured (User Secrets).
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    builder.Services.AddAuthentication().AddGoogle(options =>
+    {
+        options.ClientId = googleClientId;
+        options.ClientSecret = googleClientSecret;
+        options.SignInScheme = IdentityConstants.ExternalScheme;
+        options.CallbackPath = "/signin-google";
+        options.Scope.Add("email");
+        options.Scope.Add("profile");
+        Microsoft.AspNetCore.Authentication.ClaimActionCollectionMapExtensions.MapJsonKey(options.ClaimActions, esham.PL.Endpoints.GoogleAuthEndpoints.EmailVerifiedClaim, "email_verified");
+        // Lax keeps the OAuth correlation cookie working on plain http://localhost during development.
+        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+        options.CorrelationCookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    });
+}
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.Configure<Phase5Options>(builder.Configuration.GetSection("Phase5"));
 builder.Services.AddScoped<IPhase5MutationGate, Phase5MutationGate>();
 builder.Services.AddScoped<LearnerReviewService>();
 builder.Services.AddScoped<AccountSecurityService>();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddSingleton<IRecoveryEmailSender, SmtpRecoveryEmailSender>();
 builder.Services.AddSingleton<PrivateRecoveryCapture>(services=>{
     // Optional file capture is confined to a private, non-served isolated test directory.
     var configured=builder.Configuration["Phase5:PrivateRecoveryCaptureDirectory"];
@@ -193,12 +214,8 @@ app.Use(async (context, next) => {
 app.UseAuthorization();
 app.UseRateLimiter();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
 app.MapAccountEndpoints();
+app.MapGoogleAuthEndpoints();
 app.MapUserCategoryEndpoints();
 app.MapAdminUserEndpoints();
 app.MapNotificationEndpoints();
@@ -222,19 +239,6 @@ app.MapCourseTaskEndpoints();
 app.MapLessonMediaEndpoints();
 app.MapCourseCoverEndpoints();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-});
-
 // Read-only development verification handshake: no server/database identity or secrets exposed.
 if (app.Environment.IsDevelopment())
     app.MapGet("/development/test-isolation", async (EnrollmentPurchaseGate gate, ILearningProgressWriteGate progress, ISubmissionMutationGate submissions, ICompletionMutationGate completion, IPhase5MutationGate phase5, CancellationToken ct) => {
@@ -247,7 +251,3 @@ if (app.Environment.IsDevelopment())
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

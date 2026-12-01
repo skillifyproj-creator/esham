@@ -3,6 +3,7 @@ import CourseReviewActivityPage from '../shared/CourseReviewActivityPage';
 import { CourseReviewQueue } from '../shared/CourseReviewAdminPages';
 import AdminUsersPage, { AdminUserCountCard } from './AdminUsersPage';
 import { useAccountSession } from '../../context/AccountSessionContext';
+import AccountGateStatus from '../../components/shared/AccountGateStatus';
 import { canManageUsers } from '../../services/adminUsers';
 import { loadAdminOverview, loadAdminCategories, loadCategoryAdministrators, loadCategoryAssignments, saveCategoryAssignments, saveAdminCategory, setAdminCategoryStatus } from '../../services/adminIntegration';
 import { listAdminActivity } from '../../services/platformModerationApi';
@@ -33,7 +34,7 @@ function DataStatus(){const d=useData(),{language}=usePreferences();return <sect
 export function SuperAdminRoutes(){
  const account=useAccountSession(),{language}=usePreferences();
  if(account.status==='anonymous')return <Navigate to="/login" replace/>;
- if(account.status!=='authenticated')return <p role="status">{language==='ar'?'جارٍ التحقق من الحساب…':'Checking account…'}</p>;
+ if(account.status!=='authenticated')return <AccountGateStatus account={account}/>;
  if(!canManageUsers(account.session))return <p role="alert">{language==='ar'?'هذه الصفحة للمدير العام فقط.':'GeneralAdmin membership is required.'}</p>;
  return <Provider/>;
 }

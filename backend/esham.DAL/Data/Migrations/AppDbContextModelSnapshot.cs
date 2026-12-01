@@ -363,7 +363,9 @@ namespace esham.DAL.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
+                        .IsUnique()
+                        .HasDatabaseName("EmailIndex")
+                        .HasFilter("[NormalizedEmail] IS NOT NULL");
 
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
@@ -1542,9 +1544,6 @@ namespace esham.DAL.Data.Migrations
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool?>("IsOptionalAtCreation")
-                        .HasColumnType("bit");
-
                     b.Property<int>("AttemptNumber")
                         .HasColumnType("int");
 
@@ -1556,6 +1555,9 @@ namespace esham.DAL.Data.Migrations
 
                     b.Property<Guid>("EnrollmentId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool?>("IsOptionalAtCreation")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Status")
                         .IsRequired()

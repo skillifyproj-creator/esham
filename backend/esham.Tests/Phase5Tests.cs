@@ -108,4 +108,19 @@ public sealed class Phase5Tests
         var saved=await db.Announcements.SingleAsync(x=>x.Id==a.Id);saved.PublishedAt=saved.PublishedAt!.Value.AddTicks(1);await db.SaveChangesAsync();Assert.Equal(1,await svc.RecoverAsync());
         var learner=JsonSerializer.SerializeToElement((await svc.FeedAsync(Principal(f.Purchase.Learner))).Value);var instructor=JsonSerializer.SerializeToElement((await svc.FeedAsync(Principal(f.Purchase.Owner))).Value);Assert.Equal(2,learner.GetProperty("Items").GetArrayLength());Assert.Equal(1,instructor.GetProperty("Items").GetArrayLength());
     }
+    [Fact]public async Task Announcements_published_after_the_configured_instant_reach_their_audience_once_and_older_ones_never(){
+        using var p=Services();using var scope=p.CreateScope();var s=scope.ServiceProvider;var f=await LearnerLearningTests.Setup(s);var db=s.GetRequiredService<AppDbContext>();var admin=await Seed(s,true);
+        var since=DateTimeOffset.UtcNow.AddMinutes(-5);
+        var fresh=new Announcement{AuthorUserId=admin,Audience="all",Status="published",PublishedAt=since.AddMinutes(1),TitleEn="Fresh announcement",ContentEn="Body"};
+        var old=new Announcement{AuthorUserId=admin,Audience="all",Status="published",PublishedAt=since.AddDays(-1),TitleEn="Historical announcement",ContentEn="Body"};
+        var draft=new Announcement{AuthorUserId=admin,Audience="all",Status="draft",TitleEn="Draft announcement",ContentEn="Body"};
+        db.AddRange(fresh,old,draft);await db.SaveChangesAsync();
+        var svc=new AnnouncementDeliveryService(db,new MemoryGate(db),Options.Create(new Phase5Options{DeliverPublishedSince=since}));
+        var delivered=await svc.RecoverAsync();Assert.True(delivered>=2);Assert.Equal(0,await svc.RecoverAsync());
+        var titles=await db.Notifications.Where(x=>x.NotificationType=="announcement.published").Select(x=>x.TitleEn).Distinct().ToListAsync();
+        Assert.Equal(["Fresh announcement"],titles);
+        var learnerNotices=await db.Notifications.CountAsync(x=>x.NotificationType=="announcement.published"&&x.RecipientUserId==f.Purchase.Learner);Assert.Equal(1,learnerNotices);
+        // Without the option the explicit allowlist rule still applies: nothing is selected implicitly.
+        Assert.Equal(0,await new AnnouncementDeliveryService(db,new MemoryGate(db),Options.Create(new Phase5Options())).RecoverAsync());
+    }
 }

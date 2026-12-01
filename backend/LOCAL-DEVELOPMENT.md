@@ -90,3 +90,14 @@ Expect 200. Do not test registration, login lockout, profile edits, POST/PUT/PAT
 On November 13, 2026: backend build passed with zero warnings/errors; the frontend at port 5174 returned 200. The local frontend API setting was created, and Vite's configuration loader resolves it to `http://localhost:5206`. The already-running Vite process had not picked it up at verification time and needs a restart. CORS already includes port 5174. Both startup-seeding settings were saved as false in User Secrets. No connection was found in project configuration, User Secrets or relevant process environment variables, so real backend startup still stops with the missing DefaultConnection error. Runtime CORS and database-backed API verification remain pending the approved connection/access from Fatima. No database was changed.
 
 That checkpoint was subsequently resolved: the shared runtime, real catalog and credentialed CORS were verified. See the Phase 1–3 verification reports for later isolated testing. Hosted learner mutations remain disabled; this historical paragraph is not the current startup status and does not authorize any database write.
+
+## Google sign-in and password reset email
+
+Both are optional and configured only through User Secrets; without them the backend runs normally, Google sign-in redirects back with `?error=unavailable`, and forgot-password reports that delivery is unavailable.
+
+```powershell
+.\backend\scripts\Set-AccountIntegrations.ps1
+```
+
+- **Google:** in Google Cloud Console create an OAuth client ID of type *Web application* with the redirect URI `http://localhost:5206/signin-google` (add the production API URL + `/signin-google` when deploying). The script stores `Authentication:Google:ClientId/ClientSecret` and sets `VITE_GOOGLE_AUTH_ENABLED=true` in `frontend/.env.local`. Flow: `GET /auth/google/start?returnTo=<site>/auth/google/complete` → Google → `/signin-google` → `GET /auth/google/finish` → Identity cookie → `/auth/google/complete`. Only allowed CORS origins are accepted as `returnTo`. A verified Google email signs in the existing account with that email (linking Google to it) or creates a new account that continues to onboarding.
+- **Email (SMTP):** any SMTP provider works (Gmail with an App Password, SendGrid, Brevo, Outlook). The script stores the `Email:*` settings. `POST /auth/forgot-password` then emails a 30-minute link `<FrontendBaseUrl>/reset-password?token=…` and returns `deliveryMode: "email"`. Password recovery also requires `Phase5:AccountSecurityEnabled=true` on an approved database.

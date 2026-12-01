@@ -1,4 +1,5 @@
 import LearnerReviewModerationPage from './pages/admin/LearnerReviewModerationPage';
+import PrivacyPolicy from "./pages/PrivacyPolicy";
 import AnnouncementsFeedPage from './pages/shared/AnnouncementsFeedPage';
 import { CourseReviewAdminDetail } from './pages/shared/CourseReviewAdminPages';
 import LogoThemeFilter from './components/LogoThemeFilter';
@@ -205,6 +206,7 @@ function RouteShell() {
             Public Pages
         ================================= */}
 
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/announcements" element={<AnnouncementsFeedPage/>}/><Route path="/announcements/:id" element={<AnnouncementsFeedPage/>}/><Route path="/" element={<HomePage />} />
 
         <Route path="/courses" element={<CoursesPage />} />

@@ -27,20 +27,27 @@ public sealed record PasswordReset(string? Token,string? Password);
 public sealed record PasswordForgot(string? Email);
 public sealed record SessionRevoke(string? CurrentPassword);
 public sealed class AccountSecurityService(AppDbContext db,UserManager<ApplicationUser> users,SignInManager<ApplicationUser> signIn,
-    IPhase5MutationGate gate,IDataProtectionProvider protection,IOptions<Phase5Options> options,PrivateRecoveryCapture capture)
+    IPhase5MutationGate gate,IDataProtectionProvider protection,IOptions<Phase5Options> options,PrivateRecoveryCapture capture,IRecoveryEmailSender? email=null)
 {
     private sealed record Recovery(string UserId,string IdentityToken);
     private readonly ITimeLimitedDataProtector protector=protection.CreateProtector("ESHAM.Phase5.PasswordRecovery.v1").ToTimeLimitedDataProtector();
+    // True when reset links are sent by real email (SMTP configured) instead of isolated capture.
+    public bool EmailDelivery=>email?.Configured==true;
     private static ServiceResult<bool> Fail(ServiceFailure f,string code)=>ServiceResult<bool>.Fail(f,code.Replace('_',' '),code);
     private static bool ValidNewPassword(string? password)=>password is{Length:>=8 and <=256}&&password.Any(char.IsLetter)&&password.Any(char.IsDigit);
     public async Task<ServiceResult<bool>> ForgotAsync(PasswordForgot input,CancellationToken ct=default){
         if(!await gate.IsEnabledAsync(Phase5Capability.AccountSecurity,ct))return Fail(ServiceFailure.Forbidden,"phase5_account_disabled");
-        if(!options.Value.PrivateRecoveryCaptureEnabled||!capture.Available)return Fail(ServiceFailure.Conflict,"recovery_delivery_unavailable");
+        if(!EmailDelivery&&(!options.Value.PrivateRecoveryCaptureEnabled||!capture.Available))return Fail(ServiceFailure.Conflict,"recovery_delivery_unavailable");
         if(string.IsNullOrWhiteSpace(input.Email)||input.Email.Length>256||!new EmailAddressAttribute().IsValid(input.Email))return Fail(ServiceFailure.Validation,"invalid_email");
         var user=await users.FindByEmailAsync(input.Email.Trim());
         if(user!=null&&!await users.IsLockedOutAsync(user)){
             var token=await users.GeneratePasswordResetTokenAsync(user);
-            capture.Deliver(user.Email!,protector.Protect(JsonSerializer.Serialize(new Recovery(user.Id,token)),TimeSpan.FromMinutes(30)));
+            var recoveryToken=protector.Protect(JsonSerializer.Serialize(new Recovery(user.Id,token)),TimeSpan.FromMinutes(30));
+            if(EmailDelivery){
+                try{await email!.SendPasswordResetAsync(user.Email!,user.Name,recoveryToken,ct);}
+                catch(Exception e)when(e is not OperationCanceledException){return Fail(ServiceFailure.Conflict,"recovery_delivery_unavailable");}
+            }
+            else capture.Deliver(user.Email!,recoveryToken);
         }
         return ServiceResult<bool>.Ok(true);
     }

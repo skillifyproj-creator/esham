@@ -17,7 +17,7 @@ export default function Footer() {
         <Link to="/#why">{c.why}</Link>
         <Link to="/help/guidelines">{language === "ar" ? "إرشادات التعليم" : "Teaching guidelines"}</Link>
         <Link to="/help/support">{language === "ar" ? "المساعدة" : "Help"}</Link>
-        <Link to="/help/privacy">{language === "ar" ? "الخصوصية" : "Privacy"}</Link>
+        <Link to="/privacy-policy">{language === "ar" ? "الخصوصية" : "Privacy"}</Link>
         <Link to="/help/terms">{language === "ar" ? "الشروط" : "Terms"}</Link>
       </nav>
       <small>

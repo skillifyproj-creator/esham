@@ -24,7 +24,7 @@ export default function ForgotPasswordPage() {
     if (!valid || busy) return;
     setBusy(true); setRequestError('');
     try { const result=await accountRequest('/auth/forgot-password', { email: email.trim() }); setReady(result?.deliveryMode==='isolated_capture'?'capture':true); }
-    catch (error) { setRequestError(accountError(error, language)); } finally { setBusy(false); }
+    catch (error) { setRequestError(error?.status === 503 ? (language === 'ar' ? 'إرسال بريد الاستعادة غير متاح حاليًا. حاول لاحقًا أو تواصل مع الدعم.' : 'Recovery email is currently unavailable. Try again later or contact support.') : accountError(error, language)); } finally { setBusy(false); }
   }
   return <RecoveryLayout title={t.forgotTitle} intro={t.forgotIntro}>
     <form onSubmit={submit} noValidate>

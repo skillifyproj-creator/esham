@@ -1,7 +1,6 @@
 import WorkspaceNavigation from '../shared/WorkspaceNavigation';
 import { usePreferences } from '../../context/PreferencesContext';
 import instructorCopy from '../../i18n/instructorCopy';
-import { instructorDemo } from '../../data/instructorDemo';
 
 export default function InstructorNavigation() {
   const { language } = usePreferences();
@@ -15,5 +14,5 @@ export default function InstructorNavigation() {
     { to: '/instructor/performance', label: c.performance, icon: 'chart' },
     { to: '/instructor/feedback', label: c.feedback, icon: 'star' },
   ];
-  return <WorkspaceNavigation role="instructor" name={instructorDemo.instructor.name[language]} links={links} activityLabel={language === 'ar' ? 'إدارة التعليم' : 'Teaching tools'}/>;
+  return <WorkspaceNavigation role="instructor" name={language === 'ar' ? 'حسابي' : 'My account'} links={links} activityLabel={language === 'ar' ? 'إدارة التعليم' : 'Teaching tools'}/>;
 }
