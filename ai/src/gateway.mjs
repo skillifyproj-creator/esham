@@ -11,7 +11,9 @@ export function gatewayConfig(env=process.env) {
   if(origin.protocol!=='https:' || origin.origin!==env.PUBLIC_ORIGIN || origin.username || origin.password) throw Error('PUBLIC_ORIGIN must be an HTTPS origin');
   if(session.username || session.password || session.search || session.hash ||
     (session.protocol!=='https:' && !(session.protocol==='http:' && (['127.0.0.1','localhost'].includes(session.hostname) || env.ALLOW_INTERNAL_HTTP==='true')))) throw Error('BACKEND_SESSION_URL must use HTTPS or explicitly trusted internal HTTP');
-  return {origin:origin.origin,host:origin.host,sessionUrl:session.href};
+  // The service's own public host (Render sets RENDER_EXTERNAL_HOSTNAME): the website proxy forwards /ai/* to it.
+  const hosts=[origin.host,...[env.RENDER_EXTERNAL_HOSTNAME,...(env.GATEWAY_HOSTS||'').split(',')].map(x=>x?.trim().toLowerCase()).filter(Boolean)];
+  return {origin:origin.origin,host:origin.host,hosts:[...new Set(hosts)],sessionUrl:session.href};
 }
 export function identityCookie(header='') {
   return header.split(';').map(x=>x.trim()).filter(x=>/^Esham\.Identity(?:C\d+)?=/.test(x)).join('; ');
@@ -41,10 +43,11 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
   const gateway=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
     const reply=(status,error)=>{if(!res.destroyed){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(typeof error==='string'?{error}:error));}};
-    if(req.headers.host!==config.host)return reply(403,'assistant-origin');
     const path=req.url;
     // Health probes do not expose provider/model names or user data and cannot invoke a paid model.
+    // They are answered before the host check so the hosting platform's internal probe succeeds.
     if(req.method==='GET'&&['/health','/assistant/health'].includes(path))return reply(200,{configured:path==='/health'?Boolean(videoOptions.apiKey??process.env.GEMINI_API_KEY):Boolean(assistantOptions.apiKey??(process.env.CHAT_PROVIDER==='deepseek'?process.env.DEEPSEEK_API_KEY:process.env.GEMINI_API_KEY)),mode:'authenticated-gateway'});
+    if(!(config.hosts||[config.host]).includes(String(req.headers.host||'').toLowerCase()))return reply(403,'assistant-origin');
     if(!['/assistant/chat','/assistant/recommendations','/video/review'].includes(path))return reply(404,'not-found');
     if(req.headers.origin!==config.origin || req.headers['sec-fetch-site']==='cross-site')return reply(403,'assistant-origin');
     res.setHeader('Access-Control-Allow-Origin',config.origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');
