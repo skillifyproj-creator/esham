@@ -21,7 +21,7 @@ public sealed class CompletionApiTests
     [Fact]public async Task Completion_http_auth_origin_account_privacy_and_rate_limits(){
         using var provider=Services();using var scope=provider.CreateScope();var s=scope.ServiceProvider;var f=await LearnerLearningTests.Setup(s,"both");await CompletionTests.Earn(s.GetRequiredService<AppDbContext>(),f);
         var builder=WebApplication.CreateBuilder();builder.WebHost.UseUrls("http://127.0.0.1:0");builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["Cors:AllowedOrigins:0"]="http://localhost:5175"});
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["Frontend:PublicOrigin"]="http://localhost:5175"});
         builder.Services.AddAuthentication("fixture").AddScheme<AuthenticationSchemeOptions,EnrollmentApiTests.FixtureAuthentication>("fixture",_=>{});builder.Services.AddAuthorization();
         builder.Services.AddSingleton(CompletionTests.Service(s));builder.Services.AddSingleton(CompletionTests.Certificates(s));
         builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddFixedWindowLimiter("certificate-verification",x=>{x.PermitLimit=2;x.Window=TimeSpan.FromMinutes(1);x.QueueLimit=0;});});

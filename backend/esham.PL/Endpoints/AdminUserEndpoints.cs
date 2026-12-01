@@ -42,8 +42,11 @@ public sealed class AdminMutationFilter : IEndpointFilter
     {
         var request = context.HttpContext.Request;
         var origin = request.Headers.Origin.ToString();
-        var allowedOrigins = context.HttpContext.RequestServices?.GetService<IConfiguration>()
-            ?.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var configuration = context.HttpContext.RequestServices?.GetService<IConfiguration>();
+        var configuredFrontendOrigin = configuration?["Frontend:PublicOrigin"];
+        string[] allowedOrigins = string.IsNullOrWhiteSpace(configuredFrontendOrigin)
+            ? []
+            : [configuredFrontendOrigin];
         var ownOrigin = $"{request.Scheme}://{request.Host}";
         var validOrigin = string.IsNullOrEmpty(origin)
             ? request.Headers["Sec-Fetch-Site"].ToString() is not ("cross-site" or "same-site")

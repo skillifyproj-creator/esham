@@ -22,7 +22,7 @@ public sealed class LearnerLearningApiTests
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider; var f = await LearnerLearningTests.Setup(s, "both");
         var builder = WebApplication.CreateBuilder(); builder.WebHost.UseUrls("http://127.0.0.1:0"); builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Cors:AllowedOrigins:0"] = "http://localhost:5175" });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Frontend:PublicOrigin"] = "http://localhost:5175" });
         builder.Services.AddAuthentication("fixture").AddScheme<AuthenticationSchemeOptions, EnrollmentApiTests.FixtureAuthentication>("fixture", _ => { }); builder.Services.AddAuthorization();
         builder.Services.AddSingleton<ILearnerLearningService>(LearnerLearningTests.Reads(s)); builder.Services.AddSingleton<ILessonProgressService>(LearnerLearningTests.Writes(s));
         await using var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization(); app.MapLearnerLearningEndpoints(); await app.StartAsync();

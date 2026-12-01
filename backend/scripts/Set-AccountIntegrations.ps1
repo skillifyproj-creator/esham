@@ -57,7 +57,6 @@ if (-not $SkipEmail) {
         $settings['Email:Username'] = $username
         $settings['Email:Password'] = ($password -replace '\s', '')
         $settings['Email:FromAddress'] = Read-Plain 'Sender address' $username
-        $settings['Email:FrontendBaseUrl'] = Read-Plain 'Website address used in the reset link' 'http://localhost:5174'
     }
 }
 

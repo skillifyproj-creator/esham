@@ -105,8 +105,8 @@ responses. This introduces additional Identity database reads per request.
 Account finalization and direct session retrieval also reject locked users.
 
 Mutation endpoints require the existing X-Requested-With: XMLHttpRequest header.
-Browser Origin must match the API origin or an explicitly configured
-Cors:AllowedOrigins entry; unsupported/null origins are rejected. Fetch Metadata
+Browser Origin must match the API origin or the configured
+Frontend:PublicOrigin; unsupported/null origins are rejected. Fetch Metadata
 marked cross-site/same-site without Origin is rejected. Nonbrowser tools without
 Origin/Fetch Metadata still require the application header and authenticated cookie.
 The existing JSON binding, exact CORS origins and cookie policy remain in place.

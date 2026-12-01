@@ -17,12 +17,22 @@ public static class GoogleAuthEndpoints
     public static IEndpointRouteBuilder MapGoogleAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/auth/google/start", async (string? returnTo, HttpContext context,
-            SignInManager<ApplicationUser> signIn, IConfiguration configuration) =>
+            SignInManager<ApplicationUser> signIn, IConfiguration configuration, ILoggerFactory logs) =>
         {
+            var log = logs.CreateLogger("GoogleSignIn");
             var target = ValidReturnTo(returnTo, configuration);
-            if (target is null) return Results.BadRequest();
+            if (target is null)
+            {
+                var reason = ReturnToFailureReason(returnTo, configuration);
+                log.LogWarning("Google sign-in start rejected: {Reason}", reason);
+                return Results.Text(reason, statusCode: StatusCodes.Status400BadRequest);
+            }
             var schemes = await signIn.GetExternalAuthenticationSchemesAsync();
-            if (!schemes.Any(x => x.Name == Provider)) return Results.Redirect(target + "?error=unavailable");
+            if (!schemes.Any(x => x.Name == Provider))
+            {
+                log.LogWarning("Google sign-in unavailable: provider is not configured");
+                return Results.Redirect(target + "?error=unavailable");
+            }
             // PathBase keeps the finish step on the API when it is served behind the website proxy (/backend).
             var finish = context.Request.PathBase + "/auth/google/finish?returnTo=" + Uri.EscapeDataString(target);
             var properties = signIn.ConfigureExternalAuthenticationProperties(Provider, finish);
@@ -34,9 +44,22 @@ public static class GoogleAuthEndpoints
             IConfiguration configuration, ILoggerFactory logs) =>
         {
             var target = ValidReturnTo(returnTo, configuration);
-            if (target is null) return Results.BadRequest();
             var log = logs.CreateLogger("GoogleSignIn");
-            var outcome = await CompleteAsync(context, signIn, users, log);
+            if (target is null)
+            {
+                log.LogWarning("Google sign-in finish rejected: {Reason}", ReturnToFailureReason(returnTo, configuration) ?? "frontend origin is invalid");
+                return Results.BadRequest();
+            }
+            string? outcome;
+            try
+            {
+                outcome = await CompleteAsync(context, signIn, users, log);
+            }
+            catch
+            {
+                log.LogWarning("Google sign-in failed: account lookup or identity operation raised an error");
+                outcome = "account";
+            }
             // Always drop the temporary external cookie; only the Identity application cookie remains.
             await context.SignOutAsync(IdentityConstants.ExternalScheme);
             return Results.Redirect(outcome is null ? target : $"{target}?error={outcome}");
@@ -50,15 +73,37 @@ public static class GoogleAuthEndpoints
         UserManager<ApplicationUser> users, ILogger log)
     {
         var info = await signIn.GetExternalLoginInfoAsync();
-        if (info is null || info.LoginProvider != Provider) return "denied";
+        if (info is null)
+        {
+            log.LogWarning("Google sign-in failed: external login information is missing; check callback and external cookie flow");
+            return "denied";
+        }
+        if (info.LoginProvider != Provider)
+        {
+            log.LogWarning("Google sign-in failed: external login provider did not match");
+            return "denied";
+        }
 
         var existing = await signIn.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
         if (existing.Succeeded) return null;
-        if (existing.IsLockedOut || existing.IsNotAllowed) return "locked";
+        if (existing.IsLockedOut || existing.IsNotAllowed)
+        {
+            log.LogWarning("Google sign-in failed: linked account is locked or not allowed");
+            return "locked";
+        }
 
         var email = info.Principal.FindFirstValue(ClaimTypes.Email)?.Trim();
         var verified = string.Equals(info.Principal.FindFirstValue(EmailVerifiedClaim), "true", StringComparison.OrdinalIgnoreCase);
-        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 || !verified) return "email";
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 256)
+        {
+            log.LogWarning("Google sign-in failed: email claim is missing or invalid");
+            return "email";
+        }
+        if (!verified)
+        {
+            log.LogWarning("Google sign-in failed: provider did not confirm the email address");
+            return "email";
+        }
 
         var user = await users.FindByEmailAsync(email);
         if (user is null)
@@ -75,7 +120,11 @@ public static class GoogleAuthEndpoints
                 return "account";
             }
         }
-        else if (await users.IsLockedOutAsync(user)) return "locked";
+        else if (await users.IsLockedOutAsync(user))
+        {
+            log.LogWarning("Google sign-in failed: matched account is locked");
+            return "locked";
+        }
 
         var linked = await users.AddLoginAsync(user, new UserLoginInfo(info.LoginProvider, info.ProviderKey, info.ProviderDisplayName));
         if (!linked.Succeeded && !linked.Errors.Any(x => x.Code == "LoginAlreadyAssociated"))
@@ -83,19 +132,64 @@ public static class GoogleAuthEndpoints
             log.LogWarning("Google login link failed: {Codes}", string.Join(',', linked.Errors.Select(x => x.Code)));
             return "account";
         }
-        if (!user.EmailConfirmed) { user.EmailConfirmed = true; await users.UpdateAsync(user); }
-        await signIn.SignInAsync(user, isPersistent: false, authenticationMethod: Provider);
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            var updated = await users.UpdateAsync(user);
+            if (!updated.Succeeded)
+            {
+                log.LogWarning("Google account email confirmation update failed: {Codes}", string.Join(',', updated.Errors.Select(x => x.Code)));
+                return "account";
+            }
+        }
+        try
+        {
+            await signIn.SignInAsync(user, isPersistent: false, authenticationMethod: Provider);
+        }
+        catch
+        {
+            log.LogWarning("Google sign-in failed: application session cookie could not be issued");
+            return "account";
+        }
         return null;
     }
 
-    // Only <allowed frontend origin>/auth/google/complete is accepted, preventing open redirects.
+    // Only the configured frontend origin is accepted, preventing open redirects.
     public static string? ValidReturnTo(string? returnTo, IConfiguration configuration)
     {
-        if (!Uri.TryCreate(returnTo, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
-            || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment)
-            || uri.AbsolutePath != "/auth/google/complete") return null;
-        var origin = uri.GetLeftPart(UriPartial.Authority);
-        var allowed = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
-        return allowed.Contains(origin, StringComparer.OrdinalIgnoreCase) ? origin + "/auth/google/complete" : null;
+        if (ReturnToFailureReason(returnTo, configuration) is not null
+            || GetFrontendOrigin(configuration) is not string origin) return null;
+        return origin + "/auth/google/complete";
+    }
+
+    private static string? ReturnToFailureReason(string? returnTo, IConfiguration configuration)
+    {
+        if (!Uri.TryCreate(returnTo, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return "returnTo must be an absolute HTTP or HTTPS URL";
+        if (uri.AbsolutePath != "/auth/google/complete")
+            return "returnTo must end with /auth/google/complete";
+        if (!string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            return "returnTo must not include credentials, a query, or a fragment";
+
+        var configuredOrigin = GetFrontendOrigin(configuration);
+        if (configuredOrigin is null) return "Frontend:PublicOrigin is not configured as a valid origin";
+
+        var requestedOrigin = uri.GetLeftPart(UriPartial.Authority);
+        return string.Equals(requestedOrigin, configuredOrigin, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : "returnTo not allowed";
+    }
+
+    private static string? GetFrontendOrigin(IConfiguration configuration)
+    {
+        var configured = configuration["Frontend:PublicOrigin"];
+        if (!Uri.TryCreate(configured, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https")
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || uri.AbsolutePath != "/"
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment)) return null;
+
+        return uri.GetLeftPart(UriPartial.Authority);
     }
 }

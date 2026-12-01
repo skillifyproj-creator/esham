@@ -67,10 +67,10 @@ existing custom-skill alternative. Both personas require both applicable conditi
   /api/categories. No additional /api prefix is prepended by the client.
 - All API requests use credentials: include, JSON, X-Requested-With and the
   existing timeout/error handling. The backend uses the existing HttpOnly cookie.
-- For cross-origin development, Cors:AllowedOrigins must explicitly contain the
-  exact frontend origin, including port. The current defaults include
-  http://localhost:5174. Use localhost consistently for frontend and API; if using
-  127.0.0.1, explicitly configure that origin as well. Vite's existing proxies
+- For cross-origin development, set `Frontend:PublicOrigin` to the exact frontend
+  origin, including port. The current default is http://localhost:5174. Use localhost
+  consistently for frontend and API; if using 127.0.0.1, update that one setting.
+  Vite's existing proxies
   are for AI only; they do not proxy account/category requests.
 - Production needs HTTPS. The current SameSite=Lax cookie requires same-site
   frontend/API hosting, preferably a same-origin gateway. Separate-site hosting
