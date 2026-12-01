@@ -79,6 +79,11 @@
   white-space: normal;
 }
 
+/* Count badge next to each filter label, e.g. "منشورة (3)". */
+.instructor-courses-page .instructor-filter-tabs button span {
+  margin-inline-start: 6px;
+}
+
 .instructor-courses-page .instructor-course-search {
   width: 100%;
   min-width: 0;

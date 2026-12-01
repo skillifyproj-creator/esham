@@ -21,7 +21,8 @@
 .admin-workspace .sa-panel-head>a {color:var(--primary-200);text-decoration:none;font-weight:700;white-space:nowrap}
 .admin-workspace .sa-progress-row {margin:18px 0}
 .admin-workspace .sa-progress-row>div:first-child,
-.admin-workspace .sa-report-line {display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.admin-workspace .sa-report-line {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.admin-workspace .sa-report-line > :first-child {min-width:0;overflow-wrap:anywhere}
 .admin-workspace .sa-progress-row b,
 .admin-workspace .sa-report-line b {color:var(--primary-00)}
 .admin-workspace .sa-progress {height:8px;overflow:hidden;border-radius:9px;background:var(--white-200)}
