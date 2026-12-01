@@ -66,7 +66,11 @@ builder.Services.Configure<Phase5Options>(builder.Configuration.GetSection("Phas
 builder.Services.AddScoped<IPhase5MutationGate, Phase5MutationGate>();
 builder.Services.AddScoped<LearnerReviewService>();
 builder.Services.AddScoped<AccountSecurityService>();
-builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.Configure<EmailOptions>(options =>
+{
+    builder.Configuration.GetSection("Email").Bind(options);
+    options.FrontendBaseUrl = builder.Configuration["Frontend:PublicOrigin"];
+});
 builder.Services.AddSingleton<IRecoveryEmailSender, SmtpRecoveryEmailSender>();
 builder.Services.AddSingleton<PrivateRecoveryCapture>(services=>{
     // Optional file capture is confined to a private, non-served isolated test directory.
@@ -163,7 +167,9 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 builder.Services.AddAuthorization();
 
-var frontendOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+string[] frontendOrigins = builder.Configuration["Frontend:PublicOrigin"] is { Length: > 0 } frontendOrigin
+    ? [frontendOrigin]
+    : [];
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
 {
     policy.WithOrigins(frontendOrigins)
@@ -198,6 +204,7 @@ await using (var catalogScope = app.Services.CreateAsyncScope())
             catalogScope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), categories);
 }
 
+app.UseMiddleware<RequestLoggingMiddleware>();
 app.UsePublicHosting();
 app.UseExceptionHandler();
 
@@ -246,6 +253,10 @@ app.MapCurriculumEndpoints();
 app.MapCourseTaskEndpoints();
 app.MapLessonMediaEndpoints();
 app.MapCourseCoverEndpoints();
+
+var backendAssembly = typeof(Program).Assembly;
+var buildInfo = $"version={backendAssembly.GetName().Version}; buildTimeUtc={File.GetLastWriteTimeUtc(backendAssembly.Location):O}";
+app.MapGet("/api/version", () => Results.Text(buildInfo, "text/plain")).AllowAnonymous();
 
 // Read-only development verification handshake: no server/database identity or secrets exposed.
 if (app.Environment.IsDevelopment())

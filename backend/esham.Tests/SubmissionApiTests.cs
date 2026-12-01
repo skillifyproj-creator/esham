@@ -25,7 +25,7 @@ public sealed class SubmissionApiTests
         var db=s.GetRequiredService<AppDbContext>();var gate=new LearnerSubmissionTests.MemoryGate(db);var root=Path.Combine(AppContext.BaseDirectory,"api-unit",Guid.NewGuid().ToString("N"),"artifacts/phase2-isolated/media");
         using var writer=new SubmissionAttachmentWriter(db,gate,root);
         var builder=WebApplication.CreateBuilder();builder.WebHost.UseUrls("http://127.0.0.1:0");builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["Cors:AllowedOrigins:0"]="http://localhost:5175"});
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["Frontend:PublicOrigin"]="http://localhost:5175"});
         builder.Services.AddAuthentication("fixture").AddScheme<AuthenticationSchemeOptions,EnrollmentApiTests.FixtureAuthentication>("fixture",_=>{});builder.Services.AddAuthorization();
         builder.Services.AddSingleton<ILearnerSubmissionService>(LearnerSubmissionTests.Service(s,gate,writer));builder.Services.AddSingleton<ISubmissionMutationGate>(gate);
         builder.Services.AddSingleton(new InstructorInsightsService(db));builder.Services.AddSingleton<IMediaStorage>(new LocalMediaStorage(root));

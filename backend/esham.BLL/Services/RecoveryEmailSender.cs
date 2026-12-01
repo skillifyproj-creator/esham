@@ -14,7 +14,7 @@ public sealed class EmailOptions
     public string? Password { get; set; }
     public string? FromAddress { get; set; }
     public string FromName { get; set; } = "إسهام | Esham";
-    // Public website origin used to build the reset link, e.g. http://localhost:5174
+    // Populated from the single Frontend:PublicOrigin setting.
     public string? FrontendBaseUrl { get; set; }
 }
 

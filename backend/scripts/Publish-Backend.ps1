@@ -25,9 +25,11 @@ $settings = [ordered]@{}
 if (-not $settings['ConnectionStrings:DefaultConnection']) { throw 'The database connection is missing from User Secrets.' }
 
 # Production overrides: public addresses and server-side storage.
-$settings['Hosting:PublicBaseUrl'] = "$origin/backend"
-$settings['Cors:AllowedOrigins:0'] = $origin
-$settings['Email:FrontendBaseUrl'] = $origin
+$settings['Frontend:PublicOrigin'] = $origin
+$settings['Hosting:ProxyPathBase'] = '/backend'
+$settings.Remove('Hosting:PublicBaseUrl')
+$settings.Remove('Cors:AllowedOrigins:0')
+$settings.Remove('Email:FrontendBaseUrl')
 $settings['Media:StorageRoot'] = 'App_Data/media'
 $settings['DataProtection:KeysPath'] = 'App_Data/keys'
 $settings['SeedData:Enabled'] = 'false'

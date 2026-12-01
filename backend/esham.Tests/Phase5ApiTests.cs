@@ -36,7 +36,7 @@ public sealed class Phase5ApiTests
     }
     [Fact]public async Task Review_http_authorization_origin_session_binding_and_public_privacy(){
         using var p=Services();using var scope=p.CreateScope();var s=scope.ServiceProvider;var f=await LearnerLearningTests.Setup(s,"both");var db=s.GetRequiredService<AppDbContext>();
-        var b=WebApplication.CreateBuilder();b.WebHost.UseUrls("http://127.0.0.1:0");b.Logging.ClearProviders();b.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["Cors:AllowedOrigins:0"]="http://localhost:5175"});
+        var b=WebApplication.CreateBuilder();b.WebHost.UseUrls("http://127.0.0.1:0");b.Logging.ClearProviders();b.Configuration.AddInMemoryCollection(new Dictionary<string,string?>{["Frontend:PublicOrigin"]="http://localhost:5175"});
         b.Services.AddAuthentication("fixture").AddScheme<AuthenticationSchemeOptions,EnrollmentApiTests.FixtureAuthentication>("fixture",_=>{});b.Services.AddAuthorization();b.Services.AddSingleton(db);b.Services.AddSingleton(Phase5Tests.Reviews(s));
         await using var app=b.Build();app.UseAuthentication();app.UseAuthorization();app.MapLearnerReviewEndpoints();await app.StartAsync();
         try{using var c=new HttpClient{BaseAddress=new(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single())};var path=$"/me/enrollments/{f.Enrollment}/review";var input=Phase5Tests.Write(f.Purchase.Version);

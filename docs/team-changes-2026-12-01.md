@@ -36,7 +36,7 @@ Phase5:DeliverPublishedSince=<ISO timestamp> Phase5:ApprovedHostedDatabase=db754
 ## 3. ميزات جديدة
 
 - **إيميل استعادة كلمة المرور (SMTP):** `RecoveryEmailSender.cs`؛ قسم إعدادات `Email:*`. يرسل رابط `/reset-password?token=…` صالحًا 30 دقيقة، ويعيد `deliveryMode: "email"`. بدون إعداد يبقى سلوك الالتقاط المعزول.
-- **الدخول بـGoogle:** حزمة `Microsoft.AspNetCore.Authentication.Google 9.0.21`، و`GoogleAuthEndpoints.cs` (`/auth/google/start` → Google → `/signin-google` → `/auth/google/finish`). الإيميل الموثّق يربط الحساب الموجود بنفس الإيميل أو ينشئ حسابًا جديدًا يكمل الإعداد. `returnTo` محصور بأصول CORS. مفاتيح `Authentication:Google:*`.
+- **الدخول بـGoogle:** حزمة `Microsoft.AspNetCore.Authentication.Google 9.0.21`، و`GoogleAuthEndpoints.cs` (`/auth/google/start` → Google → `/signin-google` → `/auth/google/finish`). الإيميل الموثّق يربط الحساب الموجود بنفس الإيميل أو ينشئ حسابًا جديدًا يكمل الإعداد. `Frontend:PublicOrigin` مصدر الدومين الموحد لـ`returnTo` وواجهة Google العامة. مفاتيح `Authentication:Google:*`.
 - **سكربت الإعداد:** `backend/scripts/Set-AccountIntegrations.ps1` لإدخال مفاتيح Google وSMTP بشكل مخفي. التفاصيل في `backend/LOCAL-DEVELOPMENT.md`.
 - **إشعارات الإعلانات التلقائية:** `Phase5:DeliverPublishedSince` — كل إعلان يُنشر بعد هذا الوقت يصل كإشعار لجمهوره مرة واحدة. الإعلانات الأقدم لا تُرسل أبدًا. بدون الخيار يبقى سلوك القائمة الصريحة.
 

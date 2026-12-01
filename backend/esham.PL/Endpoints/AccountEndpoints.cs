@@ -57,11 +57,12 @@ public static class AccountEndpoints
         .RequireRateLimiting("authentication")
         .WithName("LogoutAccount");
 
-        endpoints.MapGet("/auth/session", async (IAccountService accountService, HttpContext context) =>
+        endpoints.MapGet("/auth/session", async (IAccountService accountService, HttpContext context, ILoggerFactory logs) =>
         {
             var result = await accountService.GetCurrentSessionAsync(context.User);
             if (result.Failure != AccountFailure.None || result.Profile is null)
             {
+                logs.CreateLogger("AccountSession").LogWarning("Authenticated session lookup failed: user is unavailable or locked");
                 return ToError(result);
             }
 

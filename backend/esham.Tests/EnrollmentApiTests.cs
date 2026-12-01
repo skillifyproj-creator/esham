@@ -28,7 +28,7 @@ public sealed class EnrollmentApiTests
         var d = await EnrollmentTests.Setup(s); var gate = new MemoryGate(s.GetRequiredService<AppDbContext>());
         var builder = WebApplication.CreateBuilder(); builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Cors:AllowedOrigins:0"] = "http://localhost:5175" });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Frontend:PublicOrigin"] = "http://localhost:5175" });
         builder.Services.AddAuthentication("fixture").AddScheme<AuthenticationSchemeOptions, FixtureAuthentication>("fixture", _ => { });
         builder.Services.AddAuthorization();
         builder.Services.AddSingleton<IEnrollmentService>(EnrollmentTests.Service(s, gate));

@@ -4,8 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 namespace esham.PL.Hosting;
 
 // Production hosting behind the website's reverse proxy (Netlify forwards <site>/backend/* to this API).
-// Configure "Hosting:PublicBaseUrl" (for example https://esham.netlify.app/backend) so absolute URLs the
-// API builds — such as the Google OAuth redirect_uri — use the public website address, not the API host.
+// Frontend:PublicOrigin is the single configured public domain; Hosting:ProxyPathBase is only its path prefix.
 public static class PublicHosting
 {
     public static void AddPublicHosting(this WebApplicationBuilder builder)
@@ -26,16 +25,33 @@ public static class PublicHosting
 
     public static void UsePublicHosting(this WebApplication app)
     {
-        var configured = app.Configuration["Hosting:PublicBaseUrl"];
-        if (string.IsNullOrWhiteSpace(configured)) return;
-        if (!Uri.TryCreate(configured.TrimEnd('/'), UriKind.Absolute, out var publicBase) || publicBase.Scheme != Uri.UriSchemeHttps
-            || !string.IsNullOrEmpty(publicBase.Query) || !string.IsNullOrEmpty(publicBase.Fragment))
-            throw new InvalidOperationException("Hosting:PublicBaseUrl must be an absolute https URL without query or fragment.");
-        var host = new HostString(publicBase.IsDefaultPort ? publicBase.Host : $"{publicBase.Host}:{publicBase.Port}");
-        var pathBase = new PathString(publicBase.AbsolutePath == "/" ? "" : publicBase.AbsolutePath.TrimEnd('/'));
+        var configuredOrigin = app.Configuration["Frontend:PublicOrigin"];
+        var configuredPathBase = app.Configuration["Hosting:ProxyPathBase"];
+        if (string.IsNullOrWhiteSpace(configuredOrigin) || string.IsNullOrWhiteSpace(configuredPathBase))
+        {
+            if (!app.Environment.IsDevelopment())
+                throw new InvalidOperationException("Frontend:PublicOrigin and Hosting:ProxyPathBase must be configured outside Development.");
+            return;
+        }
+
+        if (!Uri.TryCreate(configuredOrigin, UriKind.Absolute, out var publicOrigin)
+            || (publicOrigin.Scheme != Uri.UriSchemeHttp && publicOrigin.Scheme != Uri.UriSchemeHttps)
+            || (publicOrigin.Scheme != Uri.UriSchemeHttps && !app.Environment.IsDevelopment())
+            || !string.IsNullOrEmpty(publicOrigin.UserInfo)
+            || publicOrigin.AbsolutePath != "/"
+            || !string.IsNullOrEmpty(publicOrigin.Query)
+            || !string.IsNullOrEmpty(publicOrigin.Fragment))
+            throw new InvalidOperationException("Frontend:PublicOrigin must be an origin URL (HTTPS outside Development).");
+
+        var normalizedPathBase = configuredPathBase.TrimEnd('/');
+        if (!normalizedPathBase.StartsWith('/') || normalizedPathBase.Contains('?') || normalizedPathBase.Contains('#'))
+            throw new InvalidOperationException("Hosting:ProxyPathBase must be an absolute path without query or fragment.");
+
+        var host = new HostString(publicOrigin.IsDefaultPort ? publicOrigin.Host : $"{publicOrigin.Host}:{publicOrigin.Port}");
+        var pathBase = new PathString(normalizedPathBase);
         app.Use((context, next) =>
         {
-            context.Request.Scheme = Uri.UriSchemeHttps;
+            context.Request.Scheme = publicOrigin.Scheme;
             context.Request.Host = host;
             context.Request.PathBase = pathBase;
             // Requests arrive through the proxy; use the original client for per-IP rate limits.

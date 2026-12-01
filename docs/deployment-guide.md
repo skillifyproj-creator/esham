@@ -65,7 +65,7 @@
 
 ## 5. Google Cloud
 
-1. **Clients ← (العميل) ← Authorized redirect URIs**: أضف `https://esham.netlify.app/backend/signin-google` (أبقِ عنوان localhost للتطوير).
+1. **Clients ← (العميل) ← Authorized redirect URIs**: أضف `<Frontend:PublicOrigin>/backend/signin-google` (حاليًا `https://charming-empanada-14c0df.netlify.app/backend/signin-google`) وأبقِ `http://localhost:5206/signin-google` للتطوير. قيمة `Frontend:PublicOrigin` تُضبط من `-SiteUrl` في سكربت النشر، وهي مصدر الدومين الموحد لتسجيل Google وروابط الرجوع.
 2. **Branding**: الصفحة الرئيسية `https://esham.netlify.app`، وسياسة الخصوصية `https://esham.netlify.app/privacy-policy`، والشروط `https://esham.netlify.app/help/terms`.
 3. **Audience ← Publish app** ليتمكن أي حساب Gmail من الدخول.
 

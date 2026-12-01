@@ -87,7 +87,7 @@ public sealed class EmailAndGoogleSignInTests
     [InlineData(null, null)]
     public void Google_return_target_is_limited_to_allowed_frontend_origins(string? returnTo, string? expected)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Cors:AllowedOrigins:0"] = "http://localhost:5174" }).Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Frontend:PublicOrigin"] = "http://localhost:5174" }).Build();
         Assert.Equal(expected, GoogleAuthEndpoints.ValidReturnTo(returnTo, configuration));
     }
 }
