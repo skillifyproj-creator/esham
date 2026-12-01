@@ -59,6 +59,21 @@ if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(goo
         // Lax keeps the OAuth correlation cookie working on plain http://localhost during development.
         options.CorrelationCookie.SameSite = SameSiteMode.Lax;
         options.CorrelationCookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        // Send the user back to the website with a short error code instead of a raw 500 page
+        // when Google sign-in is cancelled, expires, or the token exchange fails.
+        options.Events.OnRemoteFailure = context =>
+        {
+            var code = esham.PL.Endpoints.GoogleAuthEndpoints.RemoteFailureCode(context.Failure?.Message, context.Request.Query["error"]);
+            context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("GoogleSignIn")
+                .LogWarning("Google sign-in callback failed ({Code}): {Reason}", code, context.Failure?.Message);
+            var target = esham.PL.Endpoints.GoogleAuthEndpoints.ValidReturnTo(
+                context.Properties?.Items.TryGetValue("returnTo", out var stored) == true ? stored : null, context.HttpContext.RequestServices.GetRequiredService<IConfiguration>())
+                ?? esham.PL.Endpoints.GoogleAuthEndpoints.DefaultReturnTo(context.HttpContext.RequestServices.GetRequiredService<IConfiguration>());
+            if (target is null) return Task.CompletedTask;
+            context.Response.Redirect($"{target}?error={code}");
+            context.HandleResponse();
+            return Task.CompletedTask;
+        };
     });
 }
 builder.Services.AddScoped<IAccountService, AccountService>();

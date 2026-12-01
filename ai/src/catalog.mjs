@@ -43,7 +43,8 @@ async function publicPrefix(response) {
 }
 
 export function backendCatalog(sessionUrl, { fetcher = fetch, now = Date.now, ttl = 30000 } = {}) {
-  const url = new URL(sessionUrl); url.pathname = '/api/courses/public'; url.search = ''; url.hash = '';
+  // Keep any proxy prefix (e.g. https://site/backend/auth/session -> https://site/backend/api/courses/public).
+  const url = new URL(sessionUrl); url.pathname = url.pathname.replace(/\/auth\/session\/?$/i, '') + '/api/courses/public'; url.search = ''; url.hash = '';
   let cached = [], until = 0, pending;
   return async () => {
     if (now() < until) return cached;
