@@ -163,11 +163,8 @@ export default function InstructorDashboard() {
                   <p>{c.performanceDescription}</p>
                 </div>
 
-                <div className="instructor-period-tabs">
-                  <button type="button" disabled>{c.thisMonth}</button>
-                  <button type="button" disabled>{c.thisWeek}</button>
-                  <button type="button" disabled>{c.lastSixMonths}</button>
-                </div>
+                {/* The chart always covers the last six calendar months (backend projection). */}
+                <span className="instructor-period-label">{c.lastSixMonths}</span>
               </div>
 
               <div className="instructor-chart-legend">
@@ -181,11 +178,6 @@ export default function InstructorDashboard() {
                   {c.completionRate}
                 </span>
 
-                <div className="chart-filters">
-                  <button className="active" type="button" disabled>{c.students}</button>
-                  <button type="button" disabled>{c.enrollments}</button>
-                  <button type="button" disabled>{c.reviews}</button>
-                </div>
               </div>
 
               <div className="instructor-chart">
