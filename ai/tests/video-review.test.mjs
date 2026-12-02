@@ -11,7 +11,15 @@ const google = value => async () => new Response(JSON.stringify({ candidates: [{
 
 test('incomplete, inconsistent and uncertain results never approve media', () => {
   for (const input of [{ ...clean, complete: false }, { ...clean, verdict: 'review' }, { ...clean, findings: [finding] }]) assert.equal(normalizeReview(input, metadata).status, 'review');
-  for (const input of [{}, { ...clean, findings: [{ ...finding, time: -1 }] }, { ...clean, findings: [{ ...finding, time: 5 }] }, { ...clean, findings: [{ ...finding, category: 'invented' }] }, { ...clean, findings: [{ ...finding, reasonEn: '' }] }]) assert.throws(() => normalizeReview(input, metadata));
+  for (const input of [null, [], 'text']) assert.throws(() => normalizeReview(input, metadata));
+  // Malformed model output is kept as findings that need human review; it never becomes a clean result.
+  for (const input of [{}, { ...clean, findings: [{ ...finding, time: -1 }] }, { ...clean, findings: [{ ...finding, time: 5 }] }, { ...clean, findings: [{ ...finding, category: 'invented' }] }, { ...clean, findings: [{ ...finding, reasonEn: '' }] }, { ...clean, findings: [{ ...finding, time: 'soon' }] }]) {
+    const result = normalizeReview(input, metadata);
+    assert.equal(result.status, 'review');
+    assert.ok(result.findings.length > 0 && result.findings.every(f => f.time >= 0 && f.time <= metadata.duration && f.reasonAr && f.reasonEn));
+  }
+  assert.equal(normalizeReview({ ...clean, verdict: 'review', findings: [{ ...finding, time: '0:03' }] }, metadata).findings[0].time, 3);
+  assert.equal(normalizeReview({ ...clean, verdict: 'review', findings: [{ ...finding, time: 9 }] }, metadata).findings[0].time, 4);
 });
 test('cloud results bind to media and duration, and block local course approval on review', () => {
   const video = { mediaId: 'original', durationSeconds: 4, screening: normalizeReview({ ...clean, findings: [finding] }, metadata) };
@@ -36,9 +44,32 @@ test('Google adapter sends binary video and schema without placing key in URL', 
 test('Google block becomes human review; truncation, invalid JSON and quota fail closed', async () => {
   const options = fetcher => ({ apiKey: 'test', model: 'test', fetcher });
   assert.equal((await reviewVideo(Buffer.alloc(0), metadata, options(async () => new Response(JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }))))).status, 'review');
-  for (const data of [{ candidates: [{ finishReason: 'MAX_TOKENS' }] }, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'bad' }] } }] }]) await assert.rejects(reviewVideo(Buffer.alloc(0), metadata, options(async () => new Response(JSON.stringify(data)))));
+  // Truncated or unparseable answers become "needs human review" instead of a failed scan.
+  for (const data of [{ candidates: [{ finishReason: 'MAX_TOKENS' }] }, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'bad' }] } }] }, { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: JSON.stringify(clean) }] } }] }])
+    assert.equal((await reviewVideo(Buffer.alloc(0), metadata, options(async () => new Response(JSON.stringify(data))))).status, 'review');
+  const fenced = { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '```json\n' + JSON.stringify(clean) + '\n```' }] } }] };
+  assert.equal((await reviewVideo(Buffer.alloc(0), metadata, options(async () => new Response(JSON.stringify(fenced))))).status, 'no-flags');
+  await assert.rejects(reviewVideo(Buffer.alloc(0), metadata, options(async () => new Response('', { status: 403 }))), /key-invalid/);
   await assert.rejects(reviewVideo(Buffer.alloc(0), metadata, options(async () => new Response('', { status: 429 }))), /rate-limit/);
   await assert.rejects(reviewVideo(Buffer.alloc(0), metadata, { apiKey: '' }), /key-missing/);
+});
+test('unknown model falls back to the next model; transient provider errors are retried once', async () => {
+  const used = [];
+  const result = await reviewVideo(Buffer.alloc(0), metadata, { apiKey: 'k', model: 'retired', fallbackModels: ['current'], retryDelay: 0, fetcher: async url => {
+    used.push(decodeURIComponent(url.split('/models/')[1].split(':')[0]));
+    return used.length === 1 ? new Response('{}', { status: 404 }) : used.length === 2 ? new Response('{}', { status: 503 }) : google(clean)();
+  } });
+  assert.equal(result.status, 'no-flags'); assert.equal(result.model, 'current');
+  assert.deepEqual(used, ['retired', 'current', 'current']);
+  await assert.rejects(reviewVideo(Buffer.alloc(0), metadata, { apiKey: 'k', model: 'retired', fallbackModels: [], fetcher: async () => new Response('{}', { status: 404 }) }), /screening-model/);
+});
+test('review server detects the real container when the declared type is wrong', async () => {
+  let seen;
+  await withServer({ apiKey: 'test', review: async (_, m) => { seen = m.mimeType; return normalizeReview(clean, { ...m, model: 'test' }); } }, async base => {
+    const mp4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+    assert.equal((await fetch(`${base}/video/review`, { method: 'POST', headers, body: mp4 })).status, 200);
+    assert.equal(seen, 'video/mp4');
+  });
 });
 
 async function withServer(config, work) {

@@ -77,3 +77,25 @@ test('gateway rejects switched accounts before provider calls and never forwards
   assert.equal((await fetch(base+'/assistant/chat',{method:'POST',headers:{...headers,Cookie:'','X-Esham-Account-Id':'B'},body})).status,409);assert.equal(calls,1);
  } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test('async video review returns a job at once and only its owner can read the result',async()=>{
+  const config={origin:'https://website.example',host:'website.example',sessionUrl:'https://account/session'};
+  let release;const gate=new Promise(r=>{release=r;});
+  const server=await createGateway({config,
+    authenticate:async cookie=>cookie==='teacher'?{id:'teacher',role:'instructor'}:cookie==='other'?{id:'other',role:'instructor'}:null,
+    loadCatalog:async()=>[],
+    videoOptions:{apiKey:'test',review:async()=>{await gate;return {status:'no-flags'};}}});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}`;config.host=new URL(base).host;
+  const headers={Host:config.host,Origin:config.origin,Cookie:'teacher','Content-Type':'video/webm','X-Review-Consent':'google-video-upload','X-Media-Id':'clip','X-Video-Duration':'2','X-Review-Mode':'async'};
+  const poll=(cookie,jobId)=>fetch(base+'/video/review/status',{method:'POST',headers:{Host:config.host,Origin:config.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({jobId})});
+  try{
+    const started=await fetch(base+'/video/review',{method:'POST',headers,body:Buffer.from('1a45dfa300','hex')});
+    assert.equal(started.status,202);const {jobId}=await started.json();assert.ok(jobId);
+    assert.deepEqual(await (await poll('teacher',jobId)).json(),{state:'pending'});
+    assert.equal((await poll('other',jobId)).status,404);
+    assert.equal((await poll('',jobId)).status,401);
+    release();
+    let result;for(let i=0;i<50;i++){result=await poll('teacher',jobId);const body=await result.clone().json();if(body.state!=='pending')break;await new Promise(r=>setTimeout(r,20));}
+    assert.equal(result.status,200);assert.equal((await result.json()).status,'no-flags');
+  }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+});
