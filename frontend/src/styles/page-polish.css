@@ -53,9 +53,8 @@ html[dir='ltr'] .learner-page-back::before { content: '‹'; }
 .detail-related { margin-block-start: 12px; }
 
 /* ---------- Lesson video workflow ---------- */
-.video-file-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-block: 12px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.video-file-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-block: 12px; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .video-file-meta > * { overflow-wrap: anywhere; }
-.video-file-meta > :not(:first-child)::before { content: '·'; margin-inline-end: 14px; }
 .video-workflow .video-screening-panel { padding: 20px; }
 .video-screening-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .video-screening-head h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.5; }
