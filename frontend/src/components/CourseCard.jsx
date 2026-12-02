@@ -18,7 +18,7 @@ export default function CourseCard({ course, compact = false }) {
         aria-label={`${c.view}: ${title}`}
       >
         {course.image ? (
-          <img src={course.image} alt={title} loading="lazy" />
+          <img src={course.image} alt={title} loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />
         ) : (
           <Icon name={course.icon} size={44} />
         )}

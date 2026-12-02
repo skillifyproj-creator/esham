@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createAssistantServer } from './assistant-server.mjs';
 import { createReviewServer } from './server.mjs';
@@ -39,7 +40,22 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
   let assistantPort,videoPort;
   try { assistantPort=await listen(assistant);videoPort=await listen(video); }
   catch(error){assistant.close();video.close();throw error;}
-  const users=new Map();let active=0;
+  const users=new Map(),jobs=new Map();let active=0;
+  // Video reviews can outlast a website proxy's request timeout (e.g. ~26s on Netlify rewrites).
+  // With X-Review-Mode: async the upload is accepted at once and the browser polls /video/review/status.
+  const JOB_TTL=10*60*1000;
+  const sweepJobs=()=>{const now=Date.now();for(const[k,v]of jobs)if(v.expires<=now)jobs.delete(k);};
+  const runJob=(job,headers,body)=>{
+    const finish=(statusCode,payload)=>{if(job.status!=='pending')return;job.status='done';job.statusCode=statusCode;job.body=payload;job.expires=Date.now()+JOB_TTL;};
+    const request=http.request({host:'127.0.0.1',port:videoPort,path:'/video/review',method:'POST',headers:{...headers,'Content-Length':body.length}},response=>{
+      const chunks=[];response.on('data',chunk=>chunks.push(chunk));
+      response.on('end',()=>{let payload;try{payload=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{payload={error:'screening-service'};}finish(response.statusCode,payload);});
+      response.on('error',()=>finish(502,{error:'screening-unavailable'}));
+    });
+    request.on('error',()=>finish(502,{error:'screening-unavailable'}));
+    request.setTimeout(150000,()=>{request.destroy();finish(504,{error:'screening-timeout'});});
+    request.end(body);
+  };
   const gateway=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
     const reply=(status,error)=>{if(!res.destroyed){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(typeof error==='string'?{error}:error));}};
@@ -48,13 +64,13 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
     // They are answered before the host check so the hosting platform's internal probe succeeds.
     if(req.method==='GET'&&['/health','/assistant/health'].includes(path))return reply(200,{configured:path==='/health'?Boolean(videoOptions.apiKey??process.env.GEMINI_API_KEY):Boolean(assistantOptions.apiKey??(process.env.CHAT_PROVIDER==='deepseek'?process.env.DEEPSEEK_API_KEY:process.env.GEMINI_API_KEY)),mode:'authenticated-gateway'});
     if(!(config.hosts||[config.host]).includes(String(req.headers.host||'').toLowerCase()))return reply(403,'assistant-origin');
-    if(!['/assistant/chat','/assistant/recommendations','/video/review'].includes(path))return reply(404,'not-found');
+    if(!['/assistant/chat','/assistant/recommendations','/video/review','/video/review/status'].includes(path))return reply(404,'not-found');
     if(req.headers.origin!==config.origin || req.headers['sec-fetch-site']==='cross-site')return reply(403,'assistant-origin');
     res.setHeader('Access-Control-Allow-Origin',config.origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');
-    res.setHeader('Access-Control-Allow-Methods','POST,OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type,X-AI-Request,X-Media-Id,X-Video-Duration,X-Review-Consent,X-Esham-Account-Id');
+    res.setHeader('Access-Control-Allow-Methods','POST,OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type,X-AI-Request,X-Media-Id,X-Video-Duration,X-Review-Consent,X-Review-Mode,X-Esham-Account-Id');
     if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
     if(req.method!=='POST')return reply(405,'not-found');
-    const isVideo=path==='/video/review',prefix=isVideo?'screening':'assistant';
+    const isStatus=path==='/video/review/status',isVideo=path==='/video/review'||isStatus,prefix=isVideo?'screening':'assistant';
     if(active>=20)return reply(429,`${prefix}-rate-limit`);
     active++;
     let upstream;
@@ -69,6 +85,15 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
       if(req.headers['x-esham-account-id'] && req.headers['x-esham-account-id'] !== (identity?.id || 'guest'))return reply(409,'assistant-account-changed');
       if(!identity&&isVideo)return reply(401,'screening-unauthorized');
       if(isVideo&&!['instructor','both'].includes(identity.role))return reply(403,'screening-forbidden');
+      if(isStatus){
+        let size=0;const chunks=[];
+        for await(const chunk of req){size+=chunk.length;if(size>1024)return reply(400,'screening-job');chunks.push(chunk);}
+        let jobId;try{jobId=JSON.parse(Buffer.concat(chunks).toString('utf8'))?.jobId;}catch{return reply(400,'screening-job');}
+        sweepJobs();const job=typeof jobId==='string'?jobs.get(jobId):null;
+        if(!job||job.owner!==identity.id)return reply(404,'screening-job');
+        if(job.status==='pending')return reply(200,{state:'pending'});
+        return reply(job.statusCode,job.body);
+      }
       const now=Date.now();for(const[k,v]of users)if(v.until<=now)users.delete(k);
       const userKey=identity?`user:${identity.id}`:'anonymous';
       if(users.size>=10000&&!users.has(userKey))return reply(429,`${prefix}-rate-limit`);
@@ -93,6 +118,16 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
         const {message,language,history,document,image,query,interests,scope,exclude,level}=body;
         body=Buffer.from(JSON.stringify({message,language,history,document,image,query,interests,scope,exclude,level,catalog:await loadCatalog()}));headers['Content-Length']=body.length;
       }else if(Number(req.headers['content-length'])>20*1024*1024)return reply(413,'screening-cloud-size');
+      else if(req.headers['x-review-mode']==='async'){
+        let size=0;const chunks=[];
+        for await(const chunk of req){size+=chunk.length;if(size>20*1024*1024)return reply(413,'screening-cloud-size');chunks.push(chunk);}
+        if(cancellation.signal.aborted)return;
+        sweepJobs();
+        if(jobs.size>=200)return reply(429,'screening-rate-limit');
+        const job={id:randomUUID(),owner:identity.id,status:'pending',expires:Date.now()+JOB_TTL};
+        jobs.set(job.id,job);runJob(job,headers,Buffer.concat(chunks));
+        return reply(202,{state:'pending',jobId:job.id});
+      }
       // The catalog refresh is shared and deliberately not bound to a caller's cancellation.
       // Check again after every asynchronous preflight stage and before creating upstream work.
       if(cancellation.signal.aborted||req.aborted||res.destroyed)return;

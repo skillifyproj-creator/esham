@@ -3,6 +3,11 @@ import { pathToFileURL } from 'node:url';
 import { reviewVideo, ReviewError } from './gemini.mjs';
 
 export const MAX_BYTES = 20 * 1024 * 1024;
+export function videoContainer(bytes) {
+  if (bytes.length >= 4 && bytes.subarray(0, 4).toString('hex') === '1a45dfa3') return 'video/webm';
+  if (bytes.length >= 8 && bytes.subarray(4, 8).toString('latin1') === 'ftyp') return 'video/mp4';
+  return null;
+}
 export function createReviewServer({ apiKey = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://127.0.0.1:5174,http://localhost:5174,http://localhost:5173').split(','), review = reviewVideo } = {}) {
   let active = false;
@@ -43,9 +48,10 @@ export function createReviewServer({ apiKey = process.env.GEMINI_API_KEY, model 
         chunks.push(chunk);
       }
       const bytes = Buffer.concat(chunks);
-      const signature = mimeType === 'video/webm' ? bytes.subarray(0, 4).toString('hex') === '1a45dfa3' : bytes.subarray(4, 8).toString() === 'ftyp';
-      if (!bytes.length || !signature) throw new ReviewError('screening-cloud-format', 400);
-      const result = await review(bytes, { mediaId, duration, mimeType }, { apiKey, model, signal: controller.signal });
+      // Trust the bytes, not the label: browsers sometimes record MP4 under a WebM name/type or vice versa.
+      const detected = videoContainer(bytes);
+      if (!detected) throw new ReviewError('screening-cloud-format', 400);
+      const result = await review(bytes, { mediaId, duration, mimeType: detected }, { apiKey, model, signal: controller.signal });
       reply(200, result);
     } catch (error) {
       reply(controller.signal.aborted ? 504 : error.status || 502, { error: controller.signal.aborted ? 'screening-timeout' : error instanceof ReviewError ? error.message : 'screening-service' });
