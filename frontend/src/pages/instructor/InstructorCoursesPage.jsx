@@ -584,6 +584,7 @@ export function CourseCard({ course, copy: c, language }) {
           <img
             src={course.image}
             alt={course.title[language]}
+            onError={event => { event.currentTarget.hidden = true; }}
           />
         ) : (
           <div className="instructor-course-image-empty">
