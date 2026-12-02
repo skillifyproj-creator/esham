@@ -197,6 +197,7 @@ export default function LearnerDashboard() {
                           src={enrollment.course.image}
                           alt={enrollment.course.title[language]}
                           loading="lazy"
+                         onError={event => { event.currentTarget.hidden = true; }}
                         />
                       </Link>
 

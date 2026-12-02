@@ -37,7 +37,7 @@ export function CourseReviewAdminDetail() {
  return <section className="course-review-workflow" dir={ar?'rtl':'ltr'}>
  <Link to={location.pathname.startsWith('/admin')?'/admin/courses':'/category-admin/courses'}>{t('العودة للدورات','Back to courses')}</Link>
  <h1>{ar?v.titleAr||v.titleEn:v.titleEn||v.titleAr}</h1><p data-review-status={v.reviewStatus}>{reviewStatusLabel(v.reviewStatus,language)} · {t('الإصدار','Version')} {v.versionNumber}{d.publishedVersionId===v.id?' · '+t('منشور','Published'):''}</p>
- {cover&&<img className="review-cover" src={url(cover)} alt={t('غلاف الدورة','Course cover')}/>}
+ {cover&&<img className="review-cover" src={url(cover)} alt={t('غلاف الدورة','Course cover')} onError={event => { event.currentTarget.hidden = true; }}/>}
  <div className="review-panel"><h2>{t('معلومات الدورة','Course information')}</h2><p>{ar?v.descriptionAr||v.descriptionEn:v.descriptionEn||v.descriptionAr}</p><p>{v.language} · {v.level}</p><ul>{v.objectives.map((x,i)=><li key={i}>{text(x,language)}</li>)}</ul></div>
  {d.sections.map(section=><section className="review-panel" key={section.id}><h2>{ar?section.titleAr||section.titleEn:section.titleEn||section.titleAr}</h2>
  {section.lessons.map(lesson=><article className="review-lesson" key={lesson.id}><h3>{ar?lesson.titleAr||lesson.titleEn:lesson.titleEn||lesson.titleAr}</h3><p>{ar?lesson.descriptionAr||lesson.descriptionEn:lesson.descriptionEn||lesson.descriptionAr}</p><p>{lesson.durationSeconds/60} {t('دقيقة','minutes')}</p>
