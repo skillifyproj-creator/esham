@@ -643,7 +643,7 @@ export default function CourseCurriculumPage() {
             <section className="curriculum-course-card">
               <div className="curriculum-course-image">
                 {course.image ? (
-                  <img src={course.image} alt={(course.title?.[language] || course.title?.ar || course.title?.en || "")} />
+                  <img src={course.image} alt={(course.title?.[language] || course.title?.ar || course.title?.en || "")} onError={event => { event.currentTarget.hidden = true; }} />
                 ) : (
                   <Icon name={course.icon || "book"} size={28} />
                 )}

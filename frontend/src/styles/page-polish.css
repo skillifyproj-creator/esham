@@ -87,3 +87,46 @@ html[dir='ltr'] .learner-page-back::before { content: '‹'; }
 @media (max-width: 700px) {
   main.learner-dashboard, main.course-detail-page, main.video-workflow { padding-block-end: 96px; }
 }
+
+/* ---------- Site-wide spacing for stacked page content ----------
+   Many pages place panels, buttons and links directly inside the page container.
+   Give consecutive blocks a consistent gap. :where() keeps specificity at zero so
+   any page-specific margin still wins. */
+:where(.learner-dashboard > .container, main.container, main.section, .instructor-detail-page,
+  .instructor-task-main, .instructor-review-content, .instructor-edit-lesson-content, .curriculum-main,
+  .instructor-create-main, .instructor-certificates) > :where(* + *) { margin-block-start: 20px; }
+:where(.learner-dashboard > .container, main.container, main.section, .instructor-detail-page,
+  .instructor-task-main, .instructor-review-content, .instructor-edit-lesson-content) > :where(a:not([class])) {
+  display: inline-flex; align-items: center; min-height: 44px; color: var(--primary-300, var(--primary)); font-weight: 600;
+}
+/* Content inside panels/cards: consecutive blocks get breathing room too. */
+:where(.learner-panel, .detail-panel, .account-panel, .instructor-task-card, .review-panel, .sa-panel, .ca-panel) > :where(* + *) { margin-block-start: 12px; }
+:where(.learner-panel, .detail-panel, .instructor-task-card, .review-panel) :where(ul, ol):not([class]) { padding-inline-start: 22px; line-height: 1.9; }
+
+/* ---------- Buttons that were rendered without a class ----------
+   Zero specificity: component styles (annotation tools, whiteboard, chatbot…) keep their look. */
+:where(main) :where(button):where(:not([class])):where(:not(.excalidraw *)) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 38px; padding: 8px 16px; border: 1px solid var(--primary-100, var(--border));
+  border-radius: 10px; background: transparent; color: var(--primary-300, var(--text));
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s;
+}
+:where(main) :where(button):where(:not([class])):where(:not(.excalidraw *)):hover:not(:disabled) { background: var(--white-200, var(--tint)); }
+:where(main) :where(button):where(:disabled) { opacity: .45; cursor: not-allowed; }
+:where(.account-actions) { row-gap: 10px; }
+
+/* ---------- Page headers with a side link ---------- */
+.learner-welcome > a:not(.button) {
+  flex-shrink: 0; display: inline-flex; align-items: center; min-height: 38px; padding: 8px 15px;
+  border: 1px solid var(--primary-100, var(--border)); border-radius: 10px; color: var(--primary-300, var(--primary));
+  font-size: 13px; font-weight: 600;
+}
+.learner-requirements { padding-inline-start: 22px; line-height: 1.9; }
+.learner-history-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.learner-history-list a { display: block; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--tint); }
+.learner-empty-note { color: var(--muted); }
+.learner-panel-actions { margin-block-start: 16px; padding-block-start: 14px; border-block-start: 1px solid var(--line); }
+.learner-back-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary-300, var(--primary)); font-weight: 600; }
+
+/* Broken course covers are hidden by an onError handler; image display rules must not undo it. */
+img[hidden] { display: none !important; }
