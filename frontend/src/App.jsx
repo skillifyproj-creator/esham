@@ -78,6 +78,7 @@ import InstructorLayout from "./components/instructor/InstructorLayout";
 import EshamChatbot from "./components/chatbot/EshamChatbot";
 import "./styles/role-navigation.css";
 import "./styles/instructor-details.css";
+import "./styles/page-polish.css";
 
 const LearnerDashboard = lazy(() => import("./pages/learner/LearnerDashboard"));
 const LearnerCoursesPage = lazy(() => import("./pages/learner/LearnerCoursesPage"));

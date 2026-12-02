@@ -1,0 +1,89 @@
+/* Layout fixes for learner, course-detail and lesson-video pages (loaded last). */
+
+/* ---------- Learner page header + stacked panels ---------- */
+.learner-page-header { display: grid; gap: 6px; margin-block-end: 24px; }
+.learner-page-header h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); line-height: 1.45; overflow-wrap: anywhere; }
+.learner-page-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--muted); font-size: 14px; text-decoration: none; }
+.learner-page-back::before { content: '›'; font-size: 18px; line-height: 1; }
+html[dir='ltr'] .learner-page-back::before { content: '‹'; }
+.learner-page-back:hover { color: var(--primary-300, var(--primary)); }
+.learner-page-stack { display: grid; gap: 18px; }
+.learner-page-stack > p { margin: 0; }
+.learner-panel > h2 { margin-block: 0 14px; font-size: clamp(21px, 2.4vw, 26px); line-height: 1.5; }
+.learner-panel > p { margin-block: 0 8px; line-height: 1.8; }
+.learner-detail-panel > p { color: var(--muted); }
+.learner-task-links { display: grid; gap: 10px; margin-block-start: 18px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+.learner-task-links h3 { margin: 0; font-size: 16px; }
+.learner-task-links .button { justify-content: flex-start; text-align: start; }
+.learner-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 20px; }
+.learner-actions .button { flex: 1 1 160px; }
+.learner-notice { margin-block: 12px; padding: 12px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); line-height: 1.8; }
+
+/* ---------- Lesson page ---------- */
+.lesson-page-heading { margin-block-end: 20px; }
+.lesson-page-heading h1 { margin: 4px 0 0; overflow-wrap: anywhere; }
+.lesson-page-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
+.lesson-page-grid { margin-block-start: 8px; }
+.lesson-main-content { display: grid; gap: 18px; min-width: 0; }
+.lesson-description .lesson-reading { line-height: 1.9; }
+.lesson-requirement { margin-block: 16px 8px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.lesson-task-list { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.lesson-task-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--tint); }
+.lesson-task-list span { color: var(--muted); font-size: 13px; }
+.lesson-complete-actions { display: grid; gap: 10px; margin-block-start: 8px; }
+.lesson-complete-button { width: 100%; }
+.lesson-step-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lesson-step-nav .button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+/* ---------- Course details ---------- */
+.detail-hero-art { display: grid; place-items: center; color: var(--muted); }
+.detail-report-row { display: flex; justify-content: flex-start; margin-block: 20px; }
+.detail-note { margin-block: 14px 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.detail-review-list { display: grid; gap: 12px; }
+.detail-review { display: grid; gap: 6px; }
+.detail-review-rating { justify-self: start; color: var(--secondary-200, var(--primary)); }
+.detail-review p { line-height: 1.8; }
+.detail-review blockquote { margin: 6px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--line); color: var(--muted); }
+.detail-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; margin-block-start: 16px; }
+.detail-pagination .button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.detail-pagination span { color: var(--muted); font-size: 14px; }
+.detail-objectives ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.detail-objectives li { position: relative; padding: 12px 16px; padding-inline-start: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); line-height: 1.7; }
+.detail-objectives li::before { content: '✓'; position: absolute; inset-inline-start: 14px; top: 12px; color: var(--green, var(--primary)); font-weight: 700; }
+.detail-related { margin-block-start: 12px; }
+
+/* ---------- Lesson video workflow ---------- */
+.video-file-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-block: 12px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+.video-file-meta > * { overflow-wrap: anywhere; }
+.video-file-meta > :not(:first-child)::before { content: '·'; margin-inline-end: 14px; }
+.video-workflow .video-screening-panel { padding: 20px; }
+.video-screening-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.video-screening-head h2 { margin: 0 0 6px; font-size: 19px; line-height: 1.5; }
+.video-screening-head p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.video-screening-head .button { flex-shrink: 0; }
+.video-screening-status:empty { display: none; }
+.video-screening-status { margin-block-start: 12px; }
+.video-screening-panel ul { margin: 12px 0 0; padding-inline-start: 18px; }
+.video-back-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary-300, var(--primary)); font-weight: 600; }
+.video-workflow .video-error { line-height: 1.8; }
+
+@media (max-width: 650px) {
+  .video-screening-head { flex-direction: column; align-items: stretch; }
+  .video-screening-head .button { width: 100%; }
+  .video-preview-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .video-preview-actions .button { width: 100%; padding-inline: 12px; line-height: 1.4; }
+  .video-preview-actions .button:not(.button-outline) { grid-column: 1 / -1; order: -1; }
+}
+
+@media (max-width: 560px) {
+  .learner-actions { display: grid; grid-template-columns: 1fr; }
+  .lesson-page-heading { gap: 12px; }
+  .lesson-page-actions { width: 100%; }
+  .lesson-page-actions > .button { flex: 1 1 auto; }
+  .detail-report-row .button { width: 100%; }
+}
+
+/* Keep page content clear of the floating assistant launcher on phones. */
+@media (max-width: 700px) {
+  main.learner-dashboard, main.course-detail-page, main.video-workflow { padding-block-end: 96px; }
+}

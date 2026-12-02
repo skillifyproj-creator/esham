@@ -108,14 +108,23 @@ function VideoEnvironment({ mode, data }) {
   const cloudErrors = {
     'screening-consent': t('وافق أولًا على إرسال نسخة الفيديو إلى Google، أو اختر الفحص المحلي.', 'Consent to send the video to Google first, or select local screening.'),
     'screening-key-missing': t('مفتاح خدمة فحص الفيديو غير مضبوط. لم يُرسل الفيديو إلى Google.', 'The video review service key is missing. Video was not sent to Google.'),
-    'screening-cloud-unavailable': t('خدمة فحص الفيديو غير متاحة. شغّل خدمة AI على المنفذ 8000 ثم أعد المحاولة.', 'The video review service is unavailable. Start the AI service on port 8000 and retry.'),
+    'screening-cloud-unavailable': t('خدمة فحص الفيديو لا تستجيب حاليًا (قد تكون في وضع السكون). انتظر دقيقة ثم أعد الفحص.', 'The video review service is not responding (it may be waking up). Wait a minute and retry.'),
+    'screening-unavailable': t('خدمة فحص الفيديو لا تستجيب حاليًا (قد تكون في وضع السكون). انتظر دقيقة ثم أعد الفحص.', 'The video review service is not responding (it may be waking up). Wait a minute and retry.'),
+    'screening-unauthorized': t('انتهت جلستك أو لم يتم التحقق منها. سجّل الدخول من جديد ثم أعد الفحص.', 'Your session expired or could not be verified. Sign in again and retry.'),
+    'screening-forbidden': t('فحص الفيديو متاح لحسابات المدرّبين فقط.', 'Video screening is available to instructor accounts only.'),
+    'screening-key-invalid': t('مفتاح خدمة Google للفحص غير صالح. يجب على مسؤول المنصة تحديثه.', 'The Google review key is invalid. A platform administrator must update it.'),
+    'screening-model': t('نموذج الذكاء الاصطناعي المضبوط للفحص غير متاح. يجب على مسؤول المنصة تحديث إعداد النموذج.', 'The configured AI model is unavailable. A platform administrator must update the model setting.'),
+    'screening-google': t('خدمة Google لم تستطع تحليل الفيديو الآن. أعد المحاولة بعد قليل.', 'Google could not analyse the video right now. Retry shortly.'),
+    'screening-incomplete': t('لم يكتمل تحليل الفيديو. أعد الفحص.', 'The video analysis did not finish. Retry the scan.'),
+    'screening-result': t('وصلت نتيجة غير مكتملة من خدمة الفحص. أعد الفحص.', 'The review service returned an incomplete result. Retry the scan.'),
+    'screening-file': t('لم يُعثر على ملف الفيديو المحفوظ في هذا المتصفح. اختر الفيديو مجددًا.', 'The saved video file was not found in this browser. Choose the video again.'),
     'screening-cloud-size': t('فحص الفيديو الحالي يدعم فيديو حتى 20MB. استخدم ملفًا أصغر أو الفحص المحلي.', 'Video review currently supports videos up to 20MB. Use a smaller file or local screening.'),
     'screening-cloud-format': t('فحص الفيديو الحالي يدعم MP4 وWebM حتى 10 دقائق.', 'Video review currently supports MP4 and WebM up to 10 minutes.'),
     'screening-rate-limit': t('الخدمة مشغولة أو وصلت حد الطلبات. انتظر قليلًا ثم أعد المحاولة.', 'The service is busy or the request limit was reached. Wait and retry.'),
     'screening-timeout': t('انتهت مهلة فحص الفيديو؛ لم تُعتمد نتيجة للفيديو.', 'Video review timed out; no result was approved.'),
   };
   const message = cause => cloudErrors[cause?.message] || (/^screening-/.test(cause?.message || '')
-    ? t('تعذّر إكمال فحص AI. تحقق من الإنترنت ومساحة الذاكرة ودعم المتصفح ثم أعد الفحص. لم يتم اعتماد الفيديو، والملف ما زال محفوظًا كمسودة.', 'AI screening could not finish. Check internet, memory and browser support, then retry. Video was not approved and remains a saved draft.')
+    ? `${t('تعذّر إكمال فحص AI. أعد المحاولة بعد قليل. لم يتم اعتماد الفيديو، والملف ما زال محفوظًا كمسودة.', 'AI screening could not finish. Retry shortly. Video was not approved and remains a saved draft.')} (${cause.message})`
     : cause?.name === 'NotAllowedError' || cause?.name === 'PermissionDeniedError'
     ? t('لم يُسمح بالوصول إلى الجهاز أو أُلغيت مشاركة الشاشة. يمكنك المحاولة مجددًا أو اختيار ملف.', 'Device access was denied or screen sharing was cancelled. Retry or choose a file.')
     : cause?.name === 'NotFoundError' ? t('لم يتم العثور على الكاميرا أو الميكروفون المطلوب.', 'The selected camera or microphone was not found.')
@@ -340,9 +349,9 @@ function VideoEnvironment({ mode, data }) {
     </>}
     {['preview','edit'].includes(mode) && <>
       {media.loading ? <p role="status">{t('تحميل الفيديو…','Loading video…')}</p> : media.url ? <video ref={player} src={media.url} controls playsInline className="video-player" onError={() => setError(t('تعذّر تشغيل الفيديو. اختر ملفًا بترميز مدعوم.','Unable to play this video. Choose a supported codec.'))} onTimeUpdate={event => { if (mode === 'edit' && event.currentTarget.currentTime > end) event.currentTarget.pause(); }}/> : <section className="video-empty"><p>{t('لم يُحفظ ملف فيديو لهذا الدرس بعد.','No video file is saved for this lesson yet.')}</p><Link className="button" to={base}>{t('اختيار فيديو','Choose video')}</Link></section>}
-      {metadata?.mediaId && <p>{metadata.name} · {formatBytes(metadata.sizeBytes)} · {duration.toFixed(1)} {t('ثانية','seconds')} · {metadata.quality}</p>}
+      {metadata?.mediaId && <p className="video-file-meta"><bdi dir="ltr">{metadata.name}</bdi><bdi dir="ltr">{formatBytes(metadata.sizeBytes)}</bdi><span>{duration.toFixed(1)} {t('ثانية','seconds')}</span>{metadata.quality && <bdi dir="ltr">{metadata.quality}</bdi>}</p>}
       {metadata?.mediaId && <VideoScreeningPanel video={metadata} running={scanning} progress={scanProgress} disabled={busy || media.loading} onScan={runScreening} onCancel={() => abort.current?.abort()} onSeek={time => { if (player.current) { player.current.currentTime = time; player.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }}/>}
-      {mode === 'preview' ? <div className="video-actions"><Link className="button button-outline" to={base}>{t('اختيار فيديو آخر','Choose another video')}</Link><button className="button" disabled={!media.url || busy} onClick={() => move('edit')}>{t('تعديل وحفظ الفيديو','Edit and save video')}</button><a className="button button-outline" href={media.url || undefined} download={metadata?.name} aria-disabled={!media.url}>{t('تنزيل نسخة','Download a copy')}</a></div> : <>
+      {mode === 'preview' ? <div className="video-actions video-preview-actions"><Link className="button button-outline" to={base}>{t('اختيار فيديو آخر','Choose another video')}</Link><button className="button" disabled={!media.url || busy} onClick={() => move('edit')}>{t('تعديل وحفظ الفيديو','Edit and save video')}</button><a className="button button-outline" href={media.url || undefined} download={metadata?.name} aria-disabled={!media.url}>{t('تنزيل نسخة','Download a copy')}</a></div> : <>
         <VideoTimeline url={media.url} videoRef={player} duration={duration} start={start} end={end} onRange={(from,to)=>{setStart(from);setEnd(to);}} disabled={busy} language={language} sizeBytes={metadata?.sizeBytes}/>
         <div className="video-device-options"><label>{t('البداية بالثواني','Start in seconds')}<input type="number" min={0} max={duration} step="0.1" value={start} disabled={busy} onChange={event => setStart(Number(event.target.value))}/></label><label>{t('النهاية بالثواني','End in seconds')}<input type="number" min={0} max={duration} step="0.1" value={end} disabled={busy} onChange={event => setEnd(Number(event.target.value))}/></label><label><input type="checkbox" checked={improveAudio} disabled={busy} onChange={event => setImproveAudio(event.target.checked)}/>{t('تسوية مستوى الصوت','Level audio')}</label></div>
         <p>{t('حفظ القص ينشئ ملفًا جديدًا، ويستغرق مدة الجزء المحدد تقريبًا. أبقِ الصفحة مفتوحة حتى يكتمل.','Saving a trim creates a new file. Keep this page open until the export finishes.')}</p>
@@ -351,6 +360,6 @@ function VideoEnvironment({ mode, data }) {
     </>}
     {busy && !scanning && <p role="status">{t('جاري المعالجة والحفظ…','Processing and saving…')} {progress > 0 && `${Math.round(progress * 100)}%`}</p>}
     {busy && !scanning && mode === 'edit' && <progress value={progress} max={1} aria-label={t('تقدّم تصدير الفيديو','Video export progress')}/>}
-    {!recording && !busy && <Link to={`/instructor/courses/${courseId}/sections/${sectionId}/lessons/${lessonId}/edit`}>{t('العودة إلى الدرس','Back to lesson')}</Link>}
+    {!recording && !busy && <Link className="video-back-link" to={`/instructor/courses/${courseId}/sections/${sectionId}/lessons/${lessonId}/edit`}>{t('العودة إلى الدرس','Back to lesson')}</Link>}
   </main>;
 }
