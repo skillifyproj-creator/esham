@@ -47,3 +47,6 @@
   .video-source-page .video-source-record-action { min-height: 96px; }
   .video-source-page .video-source-record-action .button { width: 100%; }
 }
+
+/* Hover-hint wrappers around whiteboard menu items; they add no box of their own. */
+.video-whiteboard-hint { display: contents; }
