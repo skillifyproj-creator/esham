@@ -1,5 +1,5 @@
 param(
-    # Public website address, e.g. https://esham.netlify.app
+    # Public website address, e.g. https://esham-web.onrender.com
     [Parameter(Mandatory = $true)][string]$SiteUrl,
     # Include the .NET runtime (use when the host has no .NET 9 runtime installed).
     [switch]$SelfContained
@@ -15,7 +15,7 @@ $publish = Join-Path $root 'backend/publish'
 $zip = Join-Path $root 'backend/esham-api.zip'
 
 $site = ([Uri]$SiteUrl.TrimEnd('/'))
-if ($site.Scheme -ne 'https' -or $site.AbsolutePath -ne '/') { throw 'SiteUrl must be an https origin such as https://esham.netlify.app' }
+if ($site.Scheme -ne 'https' -or $site.AbsolutePath -ne '/') { throw 'SiteUrl must be an https origin such as https://esham-web.onrender.com' }
 $origin = $site.GetLeftPart([UriPartial]::Authority)
 
 $secretsPath = Join-Path $env:APPDATA 'Microsoft\UserSecrets\a664d104-d79c-4946-b86e-44581734e3b3\secrets.json'
