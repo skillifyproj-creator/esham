@@ -1,6 +1,43 @@
-# Render Blueprint for the Esham AI gateway (assistant + video review behind one service).
+# Render Blueprint for Esham: the website (static site) and the AI gateway (assistant + video review).
 # Secrets are marked sync:false so Render asks for them in the dashboard; never commit their values.
 services:
+  # Public website: https://esham-web.onrender.com
+  # The browser talks only to this origin: /backend/* and /ai/* are proxied, so the sign-in cookie stays first-party.
+  - type: web
+    name: esham-web
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./frontend/dist
+    autoDeploy: true
+    # Rebuild only when the website can change.
+    buildFilter:
+      paths:
+        - frontend/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_BASE_URL
+        value: /backend
+      - key: VITE_GOOGLE_AUTH_ENABLED
+        value: "true"
+      - key: VITE_ASSISTANT_API_URL
+        value: /ai/assistant
+      - key: VITE_VIDEO_REVIEW_API_URL
+        value: /ai
+    routes:
+      - type: rewrite
+        source: /backend/*
+        destination: http://esham-api.runasp.net/*
+      - type: rewrite
+        source: /ai/*
+        destination: https://esham-ai.onrender.com/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
   - type: web
     name: esham-ai
     runtime: docker
@@ -9,7 +46,7 @@ services:
     dockerContext: .
     healthCheckPath: /health
     autoDeploy: true
-    # Rebuild only when the AI image can change; website-only commits deploy on Netlify alone.
+    # Rebuild only when the AI image can change; website-only commits rebuild esham-web alone.
     buildFilter:
       paths:
         - ai/**
@@ -28,10 +65,10 @@ services:
         sync: false
       - key: DEEPSEEK_MODEL
         sync: false
-      # Website origin, e.g. https://esham.netlify.app
+      # Website origin: https://esham-web.onrender.com
       - key: PUBLIC_ORIGIN
         sync: false
-      # Session endpoint through the website proxy (stays https even if the API host is http),
-      # e.g. https://charming-empanada-14c0df.netlify.app/backend/auth/session
+      # Session endpoint through the website proxy (stays https even if the API host is http):
+      # https://esham-web.onrender.com/backend/auth/session
       - key: BACKEND_SESSION_URL
         sync: false
