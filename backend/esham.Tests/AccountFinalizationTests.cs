@@ -51,7 +51,8 @@ public sealed class AccountFinalizationTests
     {
         var context = new DefaultHttpContext
         {
-            RequestServices = services, User = Principal(id),
+            RequestServices = services,
+            User = Principal(id),
         };
         services.GetRequiredService<IHttpContextAccessor>().HttpContext = context;
         services.GetRequiredService<SignInManager<ApplicationUser>>().Context = context;

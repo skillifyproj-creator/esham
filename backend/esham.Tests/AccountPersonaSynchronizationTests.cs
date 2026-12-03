@@ -11,7 +11,9 @@ namespace esham.Tests;
 
 public sealed class AccountPersonaSynchronizationTests
 {
-    [Theory] [InlineData("learner", "Learner")] [InlineData("instructor", "Instructor")]
+    [Theory]
+    [InlineData("learner", "Learner")]
+    [InlineData("instructor", "Instructor")]
     [InlineData("both", "Instructor,Learner")]
     public async Task Newly_registered_accounts_finalize_idempotently_and_repair_missing_memberships(string persona, string expected)
     {
@@ -26,9 +28,13 @@ public sealed class AccountPersonaSynchronizationTests
         var db = services.GetRequiredService<AppDbContext>(); var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         Assert.Empty(await db.UserRoles.ToListAsync()); // Registration cannot guess a persona before selection.
         var category = new Category { NameAr = "مجال", NameEn = "Category" }; db.Categories.Add(category); await db.SaveChangesAsync();
-        var command = Profile(persona, "new_user") with { Interests = null, TeachingAreas = null,
+        var command = Profile(persona, "new_user") with
+        {
+            Interests = null,
+            TeachingAreas = null,
             LearningCategoryIds = persona == "instructor" ? null : [category.Id],
-            TeachingCategoryIds = persona == "learner" ? null : [category.Id] };
+            TeachingCategoryIds = persona == "learner" ? null : [category.Id]
+        };
         for (var attempt = 0; attempt < 3; attempt++)
         {
             var result = await account.UpdateCurrentProfileAsync(Principal(id), command);
@@ -52,7 +58,9 @@ public sealed class AccountPersonaSynchronizationTests
         Assert.Equal(4, await db.Roles.CountAsync()); Assert.False(await db.Roles.AnyAsync(x => x.NormalizedName == "COMBINED"));
     }
 
-    [Theory] [InlineData(false)] [InlineData(true)]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Persona_transitions_respect_identity_normalization_and_preserve_administrative_memberships(bool lowerCaseNames)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var services = scope.ServiceProvider;

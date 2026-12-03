@@ -48,7 +48,9 @@ public sealed class LearnerLearningTests
         db.AddRange(section, asset, video, article, link); await db.SaveChangesAsync();
         return new(f, enrollment, video.Id, article.Id, link.Id);
     }
-    [Theory] [InlineData("learner")] [InlineData("both")]
+    [Theory]
+    [InlineData("learner")]
+    [InlineData("both")]
     public async Task Owned_curriculum_is_ordered_private_and_reads_do_not_write(string persona)
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s, persona);
@@ -64,7 +66,8 @@ public sealed class LearnerLearningTests
         var foreign = await Seed(s); await s.GetRequiredService<AccountService>().UpdateCurrentProfileAsync(Principal(foreign), Profile("learner", "foreign"));
         Assert.Equal(ServiceFailure.NotFound, (await read.GetAsync(Principal(foreign), f.Enrollment)).Failure);
     }
-    [Fact] public async Task Receipt_safety_category_and_media_relationships_fail_closed()
+    [Fact]
+    public async Task Receipt_safety_category_and_media_relationships_fail_closed()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s);
         var db = s.GetRequiredService<AppDbContext>(); var actor = Principal(f.Purchase.Learner); var read = Reads(s);
@@ -78,7 +81,8 @@ public sealed class LearnerLearningTests
         db.EnrollmentVersionAccess.RemoveRange(db.EnrollmentVersionAccess); await db.SaveChangesAsync();
         Assert.Equal("version_access_missing", (await read.GetAsync(actor, f.Enrollment)).Code);
     }
-    [Fact] public async Task Completion_is_monotonic_first_date_is_preserved_and_financial_state_does_not_change()
+    [Fact]
+    public async Task Completion_is_monotonic_first_date_is_preserved_and_financial_state_does_not_change()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s);
         var db = s.GetRequiredService<AppDbContext>(); var actor = Principal(f.Purchase.Learner); var write = Writes(s);
@@ -92,7 +96,8 @@ public sealed class LearnerLearningTests
         Assert.Equal(balances, await db.Wallets.OrderBy(x => x.UserId).Select(x => x.Balance).ToListAsync()); Assert.Equal(ledger, await db.PointTransactions.CountAsync()); Assert.Equal(receipts, await db.EnrollmentVersionAccess.CountAsync());
         Assert.Equal("active", (await db.Enrollments.SingleAsync()).Status); Assert.Null((await db.Enrollments.SingleAsync()).CompletedAt); Assert.Empty(db.Certificates); Assert.Empty(db.TaskSubmissions);
     }
-    [Fact] public async Task Same_position_new_token_stale_retry_and_open_cannot_overwrite_or_clear_completion()
+    [Fact]
+    public async Task Same_position_new_token_stale_retry_and_open_cannot_overwrite_or_clear_completion()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s);
         var actor = Principal(f.Purchase.Learner); var write = Writes(s); var initial = (await Reads(s).LessonAsync(actor, f.Enrollment, f.Lesson)).Value!.Progress;
@@ -106,7 +111,11 @@ public sealed class LearnerLearningTests
         var opened = await write.WriteAsync(actor, f.Enrollment, f.Lesson, new(f.Purchase.Version, latest.ProgressToken), true);
         Assert.True(opened.Value!.IsCompleted); Assert.Equal(10, opened.Value.LastPositionSeconds);
     }
-    [Theory] [InlineData(-1)] [InlineData(121)] [InlineData(double.NaN)] [InlineData(double.PositiveInfinity)]
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(121)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
     public async Task Invalid_positions_never_persist(double position)
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s); var actor = Principal(f.Purchase.Learner);
@@ -114,13 +123,15 @@ public sealed class LearnerLearningTests
         Assert.Equal(ServiceFailure.Validation, (await Writes(s).WriteAsync(actor, f.Enrollment, f.Lesson, new(f.Purchase.Version, state.ProgressToken, position))).Failure);
         Assert.Empty(s.GetRequiredService<AppDbContext>().LessonProgressRecords);
     }
-    [Fact] public async Task Disabled_gate_and_stale_publication_do_not_write()
+    [Fact]
+    public async Task Disabled_gate_and_stale_publication_do_not_write()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s); var actor = Principal(f.Purchase.Learner); var db = s.GetRequiredService<AppDbContext>();
         Assert.Equal("progress_disabled", (await Writes(s, new MemoryGate(db, false)).CompleteAsync(actor, f.Enrollment, f.Lesson, new(f.Purchase.Version))).Code);
         Assert.Equal("publication_changed", (await Writes(s).CompleteAsync(actor, f.Enrollment, f.Lesson, new(Guid.NewGuid()))).Code); Assert.Empty(db.LessonProgressRecords);
     }
-    [Fact] public async Task Inactive_category_unavailable_course_and_ineligible_enrollment_block_content()
+    [Fact]
+    public async Task Inactive_category_unavailable_course_and_ineligible_enrollment_block_content()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var f = await Setup(s); var actor = Principal(f.Purchase.Learner); var db = s.GetRequiredService<AppDbContext>();
         var category = await db.Categories.SingleAsync(x => x.CourseVersions.Any(v => v.Id == f.Purchase.Version));

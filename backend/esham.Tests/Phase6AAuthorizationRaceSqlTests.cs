@@ -203,50 +203,52 @@ public sealed class Phase6AAuthorizationRaceSqlTests
             owner = await Seed(s); var reviewer = await Seed(s);
             Assert.Equal(AccountFailure.None, (await s.GetRequiredService<AccountService>().UpdateCurrentProfileAsync(
                 Principal(owner), Profile(scenario == "unauthorized" ? "learner" : "instructor", "p6ar_" + Guid.NewGuid().ToString("N")[..12]))).Failure);
-            var fixture = await CourseReviewWorkflowTests.Seed(db, owner, reviewer); course=fixture.CourseId; version=fixture.VersionId;
-            if (scenario == "foreign") (await db.Courses.SingleAsync(x=>x.Id==course)).OwnerUserId=reviewer;
-            if (scenario == "pending") (await db.CourseVersions.SingleAsync(x=>x.Id==version)).ReviewStatus="pending";
+            var fixture = await CourseReviewWorkflowTests.Seed(db, owner, reviewer); course = fixture.CourseId; version = fixture.VersionId;
+            if (scenario == "foreign") (await db.Courses.SingleAsync(x => x.Id == course)).OwnerUserId = reviewer;
+            if (scenario == "pending") (await db.CourseVersions.SingleAsync(x => x.Id == version)).ReviewStatus = "pending";
             await db.SaveChangesAsync();
         }
-        using var writer = provider.CreateScope(); var writerDb=writer.ServiceProvider.GetRequiredService<AppDbContext>();
-        probe.WriterContext=writerDb.ContextId.ToString();
-        using var blocker=provider.CreateScope(); var blockerDb=blocker.ServiceProvider.GetRequiredService<AppDbContext>();
-        Task<ServiceResult<Guid>>? pending=null;
-        await blockerDb.Database.CreateExecutionStrategy().ExecuteAsync(async()=>
+        using var writer = provider.CreateScope(); var writerDb = writer.ServiceProvider.GetRequiredService<AppDbContext>();
+        probe.WriterContext = writerDb.ContextId.ToString();
+        using var blocker = provider.CreateScope(); var blockerDb = blocker.ServiceProvider.GetRequiredService<AppDbContext>();
+        Task<ServiceResult<Guid>>? pending = null;
+        await blockerDb.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
-            await using var tx=await blockerDb.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            await using var tx = await blockerDb.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             await blockerDb.Courses.FromSqlInterpolated($"SELECT * FROM [Courses] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={course}").SingleAsync();
-            using(ExecutionContext.SuppressFlow()) pending=Task.Run(()=>new CourseReviewService(writerDb,new CourseReviewWorkflowTests.Store()).SubmitAsync(course,new(owner,true,false),new(version)));
+            using (ExecutionContext.SuppressFlow()) pending = Task.Run(() => new CourseReviewService(writerDb, new CourseReviewWorkflowTests.Store()).SubmitAsync(course, new(owner, true, false), new(version)));
             await probe.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.False(pending.IsCompleted);
             if (scenario is "revoked" or "locked")
             {
-            Task revoke;
-            using(ExecutionContext.SuppressFlow()) revoke=Task.Run(async()=> {
-                using var scope=provider.CreateScope();var s=scope.ServiceProvider;var db=s.GetRequiredService<AppDbContext>();
-                await db.Database.CreateExecutionStrategy().ExecuteAsync(async()=>{
-                    await using var transaction=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-                    var user=await db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={owner}").SingleAsync();
-                    var manager=s.GetRequiredService<UserManager<ApplicationUser>>();
-                    if(scenario=="revoked") Assert.True((await manager.RemoveFromRoleAsync(user,"Instructor")).Succeeded);
-                    else { user.LockoutEnabled=true;user.LockoutEnd=DateTimeOffset.UtcNow.AddHours(1);Assert.True((await manager.UpdateAsync(user)).Succeeded); }
-                    Assert.True((await manager.UpdateSecurityStampAsync(user)).Succeeded);await transaction.CommitAsync();
+                Task revoke;
+                using (ExecutionContext.SuppressFlow()) revoke = Task.Run(async () =>
+                {
+                    using var scope = provider.CreateScope(); var s = scope.ServiceProvider; var db = s.GetRequiredService<AppDbContext>();
+                    await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+                    {
+                        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+                        var user = await db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={owner}").SingleAsync();
+                        var manager = s.GetRequiredService<UserManager<ApplicationUser>>();
+                        if (scenario == "revoked") Assert.True((await manager.RemoveFromRoleAsync(user, "Instructor")).Succeeded);
+                        else { user.LockoutEnabled = true; user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(1); Assert.True((await manager.UpdateAsync(user)).Succeeded); }
+                        Assert.True((await manager.UpdateSecurityStampAsync(user)).Succeeded); await transaction.CommitAsync();
+                    });
                 });
-            });
-            await revoke.WaitAsync(TimeSpan.FromSeconds(20));
+                await revoke.WaitAsync(TimeSpan.FromSeconds(20));
             }
             await tx.CommitAsync();
         });
-        var outcome=await pending!.WaitAsync(TimeSpan.FromSeconds(20));
-        using var verify=provider.CreateScope();var verifyDb=verify.ServiceProvider.GetRequiredService<AppDbContext>();
-        var status=await verifyDb.CourseVersions.Where(x=>x.Id==version).Select(x=>x.ReviewStatus).SingleAsync();
-        var artifacts=Path.GetFullPath(Path.Combine(Phase5SqlTests.Artifacts(),"../phase6a-results"));Directory.CreateDirectory(artifacts);
-        await File.WriteAllTextAsync(Path.Combine(artifacts,$"review-submit-race-{scenario}.json"),JsonSerializer.Serialize(new{scenario,result=outcome.Failure.ToString(),status,sqlErrors=probe.SqlErrors.ToArray()}));
+        var outcome = await pending!.WaitAsync(TimeSpan.FromSeconds(20));
+        using var verify = provider.CreateScope(); var verifyDb = verify.ServiceProvider.GetRequiredService<AppDbContext>();
+        var status = await verifyDb.CourseVersions.Where(x => x.Id == version).Select(x => x.ReviewStatus).SingleAsync();
+        var artifacts = Path.GetFullPath(Path.Combine(Phase5SqlTests.Artifacts(), "../phase6a-results")); Directory.CreateDirectory(artifacts);
+        await File.WriteAllTextAsync(Path.Combine(artifacts, $"review-submit-race-{scenario}.json"), JsonSerializer.Serialize(new { scenario, result = outcome.Failure.ToString(), status, sqlErrors = probe.SqlErrors.ToArray() }));
         Assert.Empty(probe.SqlErrors);
-        Assert.Equal(scenario=="authorized"?ServiceFailure.None:scenario=="pending"?ServiceFailure.Conflict:ServiceFailure.Forbidden,outcome.Failure);
-        Assert.Equal(scenario is "authorized" or "pending"?"pending":"draft",status);
-        Assert.Equal(scenario=="authorized"?1:0,await verifyDb.AdminActivityLogs.CountAsync(x=>x.CourseId==course));
-        Assert.Null((await verifyDb.Courses.SingleAsync(x=>x.Id==course)).PublishedVersionId);
-        Assert.Equal(20,(await verifyDb.Wallets.SingleAsync(x=>x.UserId==owner)).Balance);
-        Assert.Equal(1,await verifyDb.PointTransactions.CountAsync(x=>x.UserId==owner));
+        Assert.Equal(scenario == "authorized" ? ServiceFailure.None : scenario == "pending" ? ServiceFailure.Conflict : ServiceFailure.Forbidden, outcome.Failure);
+        Assert.Equal(scenario is "authorized" or "pending" ? "pending" : "draft", status);
+        Assert.Equal(scenario == "authorized" ? 1 : 0, await verifyDb.AdminActivityLogs.CountAsync(x => x.CourseId == course));
+        Assert.Null((await verifyDb.Courses.SingleAsync(x => x.Id == course)).PublishedVersionId);
+        Assert.Equal(20, (await verifyDb.Wallets.SingleAsync(x => x.UserId == owner)).Balance);
+        Assert.Equal(1, await verifyDb.PointTransactions.CountAsync(x => x.UserId == owner));
     }
 }

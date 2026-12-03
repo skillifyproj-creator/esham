@@ -51,7 +51,9 @@ public sealed class EnrollmentTests
         return new(learner, owner, course.Id, version.Id);
     }
 
-    [Theory] [InlineData("learner")] [InlineData("both")]
+    [Theory]
+    [InlineData("learner")]
+    [InlineData("both")]
     public async Task Purchase_preserves_welcome_and_stages_both_sides_and_version_receipt_once(string persona)
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var d = await Setup(s, persona); var db = s.GetRequiredService<AppDbContext>();
@@ -70,7 +72,8 @@ public sealed class EnrollmentTests
         Assert.Equal("already_enrolled", (await service.PurchaseAsync(Principal(d.Learner), d.Request())).Code);
     }
 
-    [Fact] public async Task Request_identity_is_account_wide_and_payload_reuse_cannot_charge_another_course()
+    [Fact]
+    public async Task Request_identity_is_account_wide_and_payload_reuse_cannot_charge_another_course()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var d = await Setup(s); var db = s.GetRequiredService<AppDbContext>(); var service = Service(s); var request = d.Request();
         Assert.Equal(ServiceFailure.None, (await service.PurchaseAsync(Principal(d.Learner), request)).Failure);
@@ -83,8 +86,18 @@ public sealed class EnrollmentTests
         Assert.True((await service.PurchaseAsync(Principal(d.Learner), request)).Value!.Replayed);
     }
 
-    [Theory] [InlineData("paused")] [InlineData("suspended")] [InlineData("draft")] [InlineData("category")] [InlineData("hidden")]
-    [InlineData("stale")] [InlineData("self")] [InlineData("balance")] [InlineData("missing-wallet")] [InlineData("missing-welcome")] [InlineData("overflow")]
+    [Theory]
+    [InlineData("paused")]
+    [InlineData("suspended")]
+    [InlineData("draft")]
+    [InlineData("category")]
+    [InlineData("hidden")]
+    [InlineData("stale")]
+    [InlineData("self")]
+    [InlineData("balance")]
+    [InlineData("missing-wallet")]
+    [InlineData("missing-welcome")]
+    [InlineData("overflow")]
     public async Task Invalid_purchases_do_not_write_enrollment_or_transfer(string condition)
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var d = await Setup(s, "both"); var db = s.GetRequiredService<AppDbContext>(); var request = d.Request();
@@ -111,7 +124,8 @@ public sealed class EnrollmentTests
         Assert.Equal(before, await db.Wallets.AsNoTracking().Select(x => x.Balance).ToListAsync());
     }
 
-    [Fact] public async Task Membership_ownership_pagination_and_gate_are_enforced_without_trusting_claims()
+    [Fact]
+    public async Task Membership_ownership_pagination_and_gate_are_enforced_without_trusting_claims()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var d = await Setup(s); var db = s.GetRequiredService<AppDbContext>(); var service = Service(s);
         Assert.Equal(ServiceFailure.Unauthenticated, (await service.PurchaseAsync(new ClaimsPrincipal(), d.Request())).Failure);
@@ -136,7 +150,8 @@ public sealed class EnrollmentTests
         Assert.Equal(ServiceFailure.Unauthenticated, (await service.GetAsync(Principal(d.Learner), result.Value.Enrollment.Id)).Failure);
     }
 
-    [Fact] public async Task Wallet_reads_are_owned_paginated_and_totals_do_not_depend_on_history_page()
+    [Fact]
+    public async Task Wallet_reads_are_owned_paginated_and_totals_do_not_depend_on_history_page()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var d = await Setup(s);
         await Service(s).PurchaseAsync(Principal(d.Learner), d.Request());
@@ -153,7 +168,8 @@ public sealed class EnrollmentTests
         Assert.DoesNotContain(typeof(esham.BLL.DTOs.Wallets.WalletEntry).GetProperties(), x => x.Name == "OperationKey");
     }
 
-    [Fact] public async Task Endpoints_require_authentication_and_reject_stale_account_preconditions()
+    [Fact]
+    public async Task Endpoints_require_authentication_and_reject_stale_account_preconditions()
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddAuthorization();
         builder.Services.AddScoped<IEnrollmentService, EnrollmentService>(); builder.Services.AddScoped<IWalletService, WalletService>();
@@ -168,7 +184,8 @@ public sealed class EnrollmentTests
         Assert.False(called); Assert.Equal(409, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
     }
 
-    [Fact] public void Owned_enrollment_projection_translates_to_sql_server_without_opening_a_database()
+    [Fact]
+    public void Owned_enrollment_projection_translates_to_sql_server_without_opening_a_database()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider;
         using var sql = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer("Server=offline.invalid;Database=Offline;Integrated Security=True").Options);
@@ -182,7 +199,8 @@ public sealed class EnrollmentTests
         Assert.DoesNotContain("PasswordHash", command); Assert.DoesNotContain("StorageKey", command); Assert.DoesNotContain("OperationKey", command);
     }
 
-    [Fact] public async Task Incomplete_accounts_and_missing_wallet_reads_never_initialize_or_repair_finances()
+    [Fact]
+    public async Task Incomplete_accounts_and_missing_wallet_reads_never_initialize_or_repair_finances()
     {
         using var p = Services(); using var scope = p.CreateScope(); var s = scope.ServiceProvider; var d = await Setup(s);
         var db = s.GetRequiredService<AppDbContext>(); var id = await Seed(s);

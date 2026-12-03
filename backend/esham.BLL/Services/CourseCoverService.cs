@@ -50,8 +50,17 @@ public sealed class CourseCoverService(AppDbContext db, IMediaStorage storage) :
                 return Fail<CourseCoverResponse>(ServiceFailure.Conflict, "Upload identity belongs to another asset or cover. Select the image again.");
             if (asset == null)
             {
-                asset = new MediaAsset { Id = request.UploadId, OwnerUserId = actor.UserId, StorageKey = file.Key,
-                    OriginalFileName = request.FileName, MimeType = mime, MediaType = "image", SizeBytes = file.SizeBytes, ContentHash = file.ContentHash };
+                asset = new MediaAsset
+                {
+                    Id = request.UploadId,
+                    OwnerUserId = actor.UserId,
+                    StorageKey = file.Key,
+                    OriginalFileName = request.FileName,
+                    MimeType = mime,
+                    MediaType = "image",
+                    SizeBytes = file.SizeBytes,
+                    ContentHash = file.ContentHash
+                };
                 db.MediaAssets.Add(asset);
             }
             draft.CoverMediaAssetId = asset.Id;

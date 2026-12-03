@@ -22,7 +22,9 @@ public sealed class CourseTaskServiceTests
         var section = new CourseSection { CourseVersionId = draft.Id, TitleEn = "Placement" }; course.DraftVersionId = draft.Id;
         db.AddRange(course, draft, section); await db.SaveChangesAsync(); return (course, draft, section);
     }
-    [Theory] [InlineData(false, "teacher")] [InlineData(true, "stranger")]
+    [Theory]
+    [InlineData(false, "teacher")]
+    [InlineData(true, "stranger")]
     public async Task All_operations_require_owner_instructor(bool instructor, string user)
     {
         await using var db = Context(); var d = await Seed(db); var s = new CourseTaskService(db); var actor = new CourseActor(user, instructor, true);
@@ -33,8 +35,14 @@ public sealed class CourseTaskServiceTests
         Assert.Equal(ServiceFailure.Forbidden, (await s.ReorderAsync(d.Course.Id, actor, new([]))).Failure);
         Assert.Equal(ServiceFailure.Forbidden, (await s.GetReadinessAsync(d.Course.Id, actor)).Failure);
     }
-    [Theory] [InlineData("pending")] [InlineData("approved")] [InlineData("rejected")] [InlineData("changes_requested")]
-    [InlineData("no-draft")] [InlineData("published-pointer")] [InlineData("approval-time")]
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("approved")]
+    [InlineData("rejected")]
+    [InlineData("changes_requested")]
+    [InlineData("no-draft")]
+    [InlineData("published-pointer")]
+    [InlineData("approval-time")]
     public async Task Immutable_or_missing_drafts_reject_every_operation(string state)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -50,7 +58,8 @@ public sealed class CourseTaskServiceTests
         Assert.Equal(ServiceFailure.Conflict, (await s.ReorderAsync(d.Course.Id, Owner, new([]))).Failure);
         Assert.Equal(ServiceFailure.Conflict, (await s.GetReadinessAsync(d.Course.Id, Owner)).Failure);
     }
-    [Fact] public async Task Create_edit_assign_unassign_reorder_and_delete_preserve_version_and_localization()
+    [Fact]
+    public async Task Create_edit_assign_unassign_reorder_and_delete_preserve_version_and_localization()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CourseTaskService(db);
         var a = (await s.SaveAsync(d.Course.Id, null, Owner, Request(section: d.Section.Id) with { TitleAr = "مهمة", IsReady = true })).Value!;
@@ -66,7 +75,9 @@ public sealed class CourseTaskServiceTests
         Assert.Equal(ServiceFailure.None, (await s.DeleteAsync(d.Course.Id, b.Id, Owner)).Failure);
         Assert.Empty((await s.GetAllAsync(d.Course.Id, Owner)).Value!); Assert.Single(await db.CourseSections.ToListAsync());
     }
-    [Theory] [InlineData(true)] [InlineData(false)]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Cross_version_and_cross_course_tasks_and_placement_are_rejected(bool historical)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -80,7 +91,8 @@ public sealed class CourseTaskServiceTests
         Assert.Equal(ServiceFailure.Validation, (await s.ReorderAsync(d.Course.Id, Owner, new([task.Id]))).Failure);
         Assert.Equal("Historical", (await db.CourseTasks.AsNoTracking().SingleAsync()).TitleEn);
     }
-    [Fact] public async Task Invalid_fields_and_unknown_placement_are_rejected_without_writes()
+    [Fact]
+    public async Task Invalid_fields_and_unknown_placement_are_rejected_without_writes()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CourseTaskService(db);
         foreach (var request in new[] { Request(" "), Request(new string('x', 201)), Request() with { SortOrder = -1 },
@@ -90,7 +102,8 @@ public sealed class CourseTaskServiceTests
             Assert.Equal(ServiceFailure.Validation, (await s.SaveAsync(d.Course.Id, null, Owner, request)).Failure);
         Assert.Empty((await s.GetAllAsync(d.Course.Id, Owner)).Value!);
     }
-    [Fact] public async Task Reorder_requires_exact_complete_set_and_keeps_other_values()
+    [Fact]
+    public async Task Reorder_requires_exact_complete_set_and_keeps_other_values()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CourseTaskService(db);
         var a = (await s.SaveAsync(d.Course.Id, null, Owner, Request())).Value!;
@@ -99,7 +112,13 @@ public sealed class CourseTaskServiceTests
             Assert.Equal(ServiceFailure.Validation, (await s.ReorderAsync(d.Course.Id, Owner, new(ids))).Failure);
         Assert.Equal(1, (await s.GetAsync(d.Course.Id, b.Id, Owner)).Value!.SortOrder);
     }
-    [Theory] [InlineData(0, false)] [InlineData(1, true)] [InlineData(2, true)] [InlineData(3, true)] [InlineData(4, false)] [InlineData(5, false)]
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(4, false)]
+    [InlineData(5, false)]
     public async Task Draft_task_counts_are_unrestricted_and_readiness_is_separate(int count, bool ready)
     {
         await using var db = Context(); var d = await Seed(db); var s = new CourseTaskService(db);
@@ -114,7 +133,9 @@ public sealed class CourseTaskServiceTests
             Assert.Equal(ServiceFailure.None, (await s.DeleteAsync(d.Course.Id, id, Owner)).Failure);
         }
     }
-    [Theory] [InlineData(true)] [InlineData(false)]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Delete_protects_existing_attachments_and_submissions(bool attachment)
     {
         await using var db = Context(); var d = await Seed(db); var s = new CourseTaskService(db);

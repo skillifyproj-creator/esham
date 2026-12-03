@@ -13,15 +13,18 @@ namespace esham.Tests;
 
 public sealed class AccountCategoryIntegrationTests
 {
-    [Theory] [InlineData("learner")] [InlineData("instructor")] [InlineData("both")]
+    [Theory]
+    [InlineData("learner")]
+    [InlineData("instructor")]
+    [InlineData("both")]
     public async Task Onboarding_rejects_confirmed_fixture_category_ids_without_changing_admin_assignments(string role)
     {
-        using var provider=Services();using var scope=provider.CreateScope();var services=scope.ServiceProvider;
-        var id=await Seed(services);var db=services.GetRequiredService<AppDbContext>();
-        var fixture=Guid.Parse("714e3f73-8302-45cf-a75f-fa0c0f21d0aa");db.Categories.Add(new(){Id=fixture,NameAr="Fixture",NameEn="Fixture",IsActive=true});await db.SaveChangesAsync();
-        var command=Profile(role) with {Interests=null,TeachingAreas=null,LearningCategoryIds=role=="instructor"?null:[fixture],TeachingCategoryIds=role=="learner"?null:[fixture]};
-        var result=await services.GetRequiredService<AccountService>().UpdateCurrentProfileAsync(Principal(id),command);
-        Assert.Equal(AccountFailure.Validation,result.Failure);
+        using var provider = Services(); using var scope = provider.CreateScope(); var services = scope.ServiceProvider;
+        var id = await Seed(services); var db = services.GetRequiredService<AppDbContext>();
+        var fixture = Guid.Parse("714e3f73-8302-45cf-a75f-fa0c0f21d0aa"); db.Categories.Add(new() { Id = fixture, NameAr = "Fixture", NameEn = "Fixture", IsActive = true }); await db.SaveChangesAsync();
+        var command = Profile(role) with { Interests = null, TeachingAreas = null, LearningCategoryIds = role == "instructor" ? null : [fixture], TeachingCategoryIds = role == "learner" ? null : [fixture] };
+        var result = await services.GetRequiredService<AccountService>().UpdateCurrentProfileAsync(Principal(id), command);
+        Assert.Equal(AccountFailure.Validation, result.Failure);
         Assert.Empty(await db.CategoryAdminAssignments.ToListAsync());
     }
 
@@ -37,9 +40,13 @@ public sealed class AccountCategoryIntegrationTests
         var id = await Seed(services);
         var db = services.GetRequiredService<AppDbContext>();
         var category = await CategoryAsync(db);
-        var command = Profile(role) with { Interests = null, TeachingAreas = null,
+        var command = Profile(role) with
+        {
+            Interests = null,
+            TeachingAreas = null,
             LearningCategoryIds = role == "instructor" ? null : [category.Id],
-            TeachingCategoryIds = role == "learner" ? null : [category.Id] };
+            TeachingCategoryIds = role == "learner" ? null : [category.Id]
+        };
         var account = services.GetRequiredService<AccountService>();
         var result = await account.UpdateCurrentProfileAsync(Principal(id), command);
         Assert.Equal(AccountFailure.None, result.Failure);
@@ -81,12 +88,19 @@ public sealed class AccountCategoryIntegrationTests
         var inactive = await CategoryAsync(db, active: false);
         var ids = invalid switch
         {
-            "inactive" => new[] { inactive.Id }, "missing" => [Guid.NewGuid()],
-            "duplicate" => [active.Id, active.Id], "emptyGuid" => [Guid.Empty], _ => [active.Id],
+            "inactive" => new[] { inactive.Id },
+            "missing" => [Guid.NewGuid()],
+            "duplicate" => [active.Id, active.Id],
+            "emptyGuid" => [Guid.Empty],
+            _ => [active.Id],
         };
-        var command = Profile("learner") with { Interests = invalid == "mixedIndexes" ? [0] : null,
-            TeachingAreas = null, LearningCategoryIds = ids,
-            TeachingCategoryIds = invalid == "wrongKind" ? [active.Id] : null };
+        var command = Profile("learner") with
+        {
+            Interests = invalid == "mixedIndexes" ? [0] : null,
+            TeachingAreas = null,
+            LearningCategoryIds = ids,
+            TeachingCategoryIds = invalid == "wrongKind" ? [active.Id] : null
+        };
         var result = await services.GetRequiredService<AccountService>().UpdateCurrentProfileAsync(Principal(id), command);
         Assert.Equal(AccountFailure.Validation, result.Failure);
         Assert.Null((await db.Users.SingleAsync()).Role);
@@ -109,8 +123,11 @@ public sealed class AccountCategoryIntegrationTests
         var db = services.GetRequiredService<AppDbContext>();
         var category = await CategoryAsync(db);
         var ledger = (await db.PointTransactions.SingleAsync()).Id;
-        var updated = await account.UpdateCurrentProfileAsync(Principal(id), old with {
-            Interests = null, TeachingAreas = null, LearningCategoryIds = [category.Id],
+        var updated = await account.UpdateCurrentProfileAsync(Principal(id), old with
+        {
+            Interests = null,
+            TeachingAreas = null,
+            LearningCategoryIds = [category.Id],
         });
         Assert.Equal(AccountFailure.None, updated.Failure);
         Assert.Empty(updated.Profile!.Interests);

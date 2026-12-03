@@ -64,7 +64,8 @@ public sealed class EnrollmentSqlServerTests
         return await Service(s, Gate(s.GetRequiredService<AppDbContext>())).PurchaseAsync(Principal(d.Learner), request);
     }
 
-    [Phase1SqlFact] public async Task Gate_checks_connected_database_not_just_connection_configuration()
+    [Phase1SqlFact]
+    public async Task Gate_checks_connected_database_not_just_connection_configuration()
     {
         using var p = await VerifiedProvider(); using var scope = p.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.OpenConnectionAsync();
@@ -78,7 +79,9 @@ public sealed class EnrollmentSqlServerTests
         finally { await db.Database.CloseConnectionAsync(); }
     }
 
-    [Phase1SqlTheory] [InlineData(true)] [InlineData(false)]
+    [Phase1SqlTheory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Both_publication_purchase_lock_orders_preserve_fees_and_original_attribution(bool publicationFirst)
     {
         using var p = await VerifiedProvider(); Fixture d; Guid nextId;
@@ -119,7 +122,9 @@ public sealed class EnrollmentSqlServerTests
         }
     }
 
-    [Phase1SqlTheory] [InlineData("learner")] [InlineData("both")]
+    [Phase1SqlTheory]
+    [InlineData("learner")]
+    [InlineData("both")]
     public async Task Atomic_success_and_actual_membership_owned_reads_are_verified_relationally(string persona)
     {
         using var p = await VerifiedProvider(); Fixture d, other;
@@ -143,7 +148,8 @@ public sealed class EnrollmentSqlServerTests
         Assert.Equal(1, await db.PointTransactions.CountAsync(x => x.UserId == d.Learner && x.TransactionType == "welcome"));
     }
 
-    [Phase1SqlFact] public async Task Version_access_staging_failure_after_intermediate_persistence_rolls_back_every_component()
+    [Phase1SqlFact]
+    public async Task Version_access_staging_failure_after_intermediate_persistence_rolls_back_every_component()
     {
         using var p = await VerifiedProvider(); Fixture d; using (var setup = p.CreateScope()) d = await Setup(setup.ServiceProvider);
         using (var scope = p.CreateScope())
@@ -159,8 +165,11 @@ public sealed class EnrollmentSqlServerTests
     }
 
     [Phase1SqlTheory]
-    [InlineData("same-request")] [InlineData("duplicate")] [InlineData("cross-course-key")]
-    [InlineData("cross-spend")] [InlineData("shared-recipient")]
+    [InlineData("same-request")]
+    [InlineData("duplicate")]
+    [InlineData("cross-course-key")]
+    [InlineData("cross-spend")]
+    [InlineData("shared-recipient")]
     public async Task Concurrent_requests_never_duplicate_or_partially_transfer(string mode)
     {
         using var p = await VerifiedProvider(); Fixture first, second;
@@ -189,7 +198,8 @@ public sealed class EnrollmentSqlServerTests
         if (mode == "same-request") Assert.Single(results, x => x.Value!.Replayed);
     }
 
-    [Phase1SqlFact] public async Task Failure_after_save_rolls_back_enrollment_wallets_ledger_and_access()
+    [Phase1SqlFact]
+    public async Task Failure_after_save_rolls_back_enrollment_wallets_ledger_and_access()
     {
         var failure = new FailAfterSave(); using var p = await VerifiedProvider(failure); Fixture d;
         using (var scope = p.CreateScope()) d = await Setup(scope.ServiceProvider);
@@ -202,14 +212,16 @@ public sealed class EnrollmentSqlServerTests
         Assert.False(await db.EnrollmentVersionAccess.AnyAsync(x => x.CourseId == d.Course));
     }
 
-    [Phase1SqlFact] public async Task Lost_response_is_recovered_in_a_new_scope_after_wallet_balance_changed()
+    [Phase1SqlFact]
+    public async Task Lost_response_is_recovered_in_a_new_scope_after_wallet_balance_changed()
     {
         using var p = await VerifiedProvider(); Fixture d; using (var scope = p.CreateScope()) d = await Setup(scope.ServiceProvider);
         var request = d.Request(); var ignoredResponse = await Purchase(p, d, request); Assert.Equal(ServiceFailure.None, ignoredResponse.Failure);
         var replay = await Purchase(p, d, request); Assert.True(replay.Value!.Replayed); Assert.Equal(ignoredResponse.Value!.Enrollment.Id, replay.Value.Enrollment.Id);
     }
 
-    [Phase1SqlFact] public async Task Lost_commit_acknowledgement_retries_to_the_existing_purchase()
+    [Phase1SqlFact]
+    public async Task Lost_commit_acknowledgement_retries_to_the_existing_purchase()
     {
         var failure = new LostCommit(); using var p = await VerifiedProvider(failure); Fixture d;
         using (var scope = p.CreateScope()) d = await Setup(scope.ServiceProvider);
@@ -221,7 +233,8 @@ public sealed class EnrollmentSqlServerTests
         Assert.Equal(0, (await db.Wallets.SingleAsync(x => x.UserId == d.Learner)).Balance);
     }
 
-    [Phase1SqlFact] public async Task Transient_save_failure_retries_with_fresh_wallet_and_enrollment_state()
+    [Phase1SqlFact]
+    public async Task Transient_save_failure_retries_with_fresh_wallet_and_enrollment_state()
     {
         var failure = new TransientSave(); using var p = await VerifiedProvider(failure); Fixture d;
         using (var scope = p.CreateScope()) d = await Setup(scope.ServiceProvider);
@@ -232,7 +245,8 @@ public sealed class EnrollmentSqlServerTests
         Assert.Equal(40, (await db.Wallets.SingleAsync(x => x.UserId == d.Owner)).Balance);
     }
 
-    [Phase1SqlFact] public async Task Publication_race_preserves_original_purchase_or_rejects_stale_confirmation_without_fee()
+    [Phase1SqlFact]
+    public async Task Publication_race_preserves_original_purchase_or_rejects_stale_confirmation_without_fee()
     {
         using var p = await VerifiedProvider(); Fixture d; Guid newVersion;
         using (var setup = p.CreateScope())

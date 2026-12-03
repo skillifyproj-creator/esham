@@ -52,8 +52,16 @@ public sealed class AccountLoginTests
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
         Assert.True((await roles.CreateAsync(new IdentityRole(identityRole))).Succeeded);
-        var user = new ApplicationUser { UserName = "login_test", Email = "login@example.test", Role = persona,
-            Name = "Test learner", Goal = 0, Interests = [0], TeachingAreas = [1] };
+        var user = new ApplicationUser
+        {
+            UserName = "login_test",
+            Email = "login@example.test",
+            Role = persona,
+            Name = "Test learner",
+            Goal = 0,
+            Interests = [0],
+            TeachingAreas = [1]
+        };
         Assert.True((await users.CreateAsync(user, TestPassword)).Succeeded);
         Assert.True((await users.AddToRoleAsync(user, identityRole)).Succeeded);
         var expectedRoles = new List<string> { identityRole };

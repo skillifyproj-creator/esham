@@ -36,9 +36,16 @@ public sealed class NotificationWriter(AppDbContext db) : INotificationWriter
                 throw new InvalidOperationException("A notification ID cannot be reused for a different event payload or recipient.");
             return false; // Do not reset read state or timestamps on replay.
         }
-        db.Notifications.Add(new Notification { Id = notification.Id, RecipientUserId = notification.RecipientUserId,
-            NotificationType = notification.NotificationType, TitleAr = notification.TitleAr, TitleEn = notification.TitleEn,
-            MessageAr = notification.MessageAr, MessageEn = notification.MessageEn });
+        db.Notifications.Add(new Notification
+        {
+            Id = notification.Id,
+            RecipientUserId = notification.RecipientUserId,
+            NotificationType = notification.NotificationType,
+            TitleAr = notification.TitleAr,
+            TitleEn = notification.TitleEn,
+            MessageAr = notification.MessageAr,
+            MessageEn = notification.MessageEn
+        });
         return true;
     }
 }

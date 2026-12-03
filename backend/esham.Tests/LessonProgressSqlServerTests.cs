@@ -49,14 +49,16 @@ public sealed class LessonProgressSqlServerTests
         using var scope = p.CreateScope(); var s = scope.ServiceProvider;
         return await Writes(s, Gate(s.GetRequiredService<AppDbContext>())).WriteAsync(Principal(f.Purchase.Learner), f.Enrollment, f.Lesson, new(f.Purchase.Version, token, position), open);
     }
-    [Phase1SqlFact] public async Task Concurrent_first_completion_inserts_once_and_preserves_first_timestamp()
+    [Phase1SqlFact]
+    public async Task Concurrent_first_completion_inserts_once_and_preserves_first_timestamp()
     {
         using var p = await Provider(); var f = await Fixture(p);
         var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Complete(p, f)));
         Assert.All(results, x => Assert.Equal(ServiceFailure.None, x.Failure)); Assert.Single(results.Select(x => x.Value!.CompletedAt).Distinct());
         using var scope = p.CreateScope(); Assert.Single(await scope.ServiceProvider.GetRequiredService<AppDbContext>().LessonProgressRecords.Where(x => x.EnrollmentId == f.Enrollment).ToListAsync());
     }
-    [Phase1SqlFact] public async Task Concurrent_first_position_and_exact_replays_conflict_without_overwrite()
+    [Phase1SqlFact]
+    public async Task Concurrent_first_position_and_exact_replays_conflict_without_overwrite()
     {
         using var p = await Provider(); var f = await Fixture(p); var initial = await Read(p, f);
         var results = await Task.WhenAll(Position(p, f, initial.ProgressToken, 30), Position(p, f, initial.ProgressToken, 30));
@@ -66,18 +68,21 @@ public sealed class LessonProgressSqlServerTests
         var same = await Position(p, f, canonical.ProgressToken, 30); Assert.NotEqual(canonical.ProgressToken, same.Value!.ProgressToken);
         var back = await Position(p, f, same.Value.ProgressToken, 5); Assert.Equal(5, back.Value!.LastPositionSeconds);
     }
-    [Phase1SqlFact] public async Task Completion_position_and_open_races_never_clear_completion()
+    [Phase1SqlFact]
+    public async Task Completion_position_and_open_races_never_clear_completion()
     {
         using var p = await Provider(); var f = await Fixture(p); var initial = await Read(p, f);
         await Task.WhenAll(Complete(p, f), Position(p, f, initial.ProgressToken, 50));
         var saved = await Read(p, f); Assert.True(saved.IsCompleted); var first = saved.CompletedAt;
         await Position(p, f, saved.ProgressToken, 0, true); var opened = await Read(p, f); Assert.True(opened.IsCompleted); Assert.Equal(first, opened.CompletedAt);
     }
-    [Phase1SqlFact] public async Task Timestamp_precision_and_repeated_positions_produce_distinct_tokens()
+    [Phase1SqlFact]
+    public async Task Timestamp_precision_and_repeated_positions_produce_distinct_tokens()
     {
         using var p = await Provider(); var f = await Fixture(p); var state = await Read(p, f);
         await Position(p, f, state.ProgressToken, 1);
-        using (var scope = p.CreateScope()) {
+        using (var scope = p.CreateScope())
+        {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var record = await db.LessonProgressRecords.SingleAsync(x => x.EnrollmentId == f.Enrollment);
             record.UpdatedAt = DateTimeOffset.UtcNow.AddDays(1); await db.SaveChangesAsync();
@@ -86,19 +91,22 @@ public sealed class LessonProgressSqlServerTests
         for (var i = 0; i < 12; i++) { state = (await Position(p, f, state.ProgressToken, 1)).Value!; Assert.True(tokens.Add(state.ProgressToken)); }
         Assert.Equal(state.ProgressToken, (await Read(p, f)).ProgressToken);
     }
-    [Phase1SqlFact] public async Task Failure_after_persistence_rolls_back_progress_and_activity()
+    [Phase1SqlFact]
+    public async Task Failure_after_persistence_rolls_back_progress_and_activity()
     {
         var fail = new FailAfterSave(); using var p = await Provider(fail); var f = await Fixture(p); fail.Armed = true;
         await Assert.ThrowsAsync<InvalidOperationException>(() => Complete(p, f));
         using var scope = p.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         Assert.False(await db.LessonProgressRecords.AnyAsync(x => x.EnrollmentId == f.Enrollment)); Assert.Null((await db.Enrollments.SingleAsync(x => x.Id == f.Enrollment)).LastOpenedAt);
     }
-    [Phase1SqlFact] public async Task Transient_save_retries_with_fresh_tracking()
+    [Phase1SqlFact]
+    public async Task Transient_save_retries_with_fresh_tracking()
     {
         var fail = new TransientSave(); using var p = await Provider(fail); var f = await Fixture(p); fail.Armed = true;
         Assert.Equal(ServiceFailure.None, (await Complete(p, f)).Failure); Assert.True(fail.Injected); Assert.True((await Read(p, f)).IsCompleted);
     }
-    [Phase1SqlFact] public async Task Lost_commit_completion_reconciles_and_position_returns_canonical_conflict()
+    [Phase1SqlFact]
+    public async Task Lost_commit_completion_reconciles_and_position_returns_canonical_conflict()
     {
         var fail = new LostCommit(); using var p = await Provider(fail); var f = await Fixture(p); fail.Armed = true;
         Assert.Equal(ServiceFailure.None, (await Complete(p, f)).Failure); Assert.True(fail.Injected);
@@ -117,7 +125,8 @@ public sealed class LessonProgressSqlServerTests
     internal static async Task Publish(ServiceProvider p, LearningFixture f, Guid next)
     {
         using var scope = p.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>(); Assert.True(await Gate(db).IsEnabledAsync());
-        await db.Database.CreateExecutionStrategy().ExecuteAsync(async () => {
+        await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
             db.ChangeTracker.Clear(); await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var course = await db.Courses.FromSqlInterpolated($"SELECT * FROM [Courses] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={f.Purchase.Course}").SingleAsync();
             var version = await db.CourseVersions.SingleAsync(x => x.Id == next); course.PublishedVersionId = next;
@@ -125,7 +134,8 @@ public sealed class LessonProgressSqlServerTests
             await db.SaveChangesAsync(); await tx.CommitAsync();
         });
     }
-    [Phase1SqlFact] public async Task Publication_race_preserves_evidence_or_rejects_stale_write_without_retargeting()
+    [Phase1SqlFact]
+    public async Task Publication_race_preserves_evidence_or_rejects_stale_write_without_retargeting()
     {
         using var p = await Provider(); var f = await Fixture(p); var next = await NextVersion(p, f);
         var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -138,7 +148,9 @@ public sealed class LessonProgressSqlServerTests
         else { Assert.Contains(write.Result.Failure, new[] { ServiceFailure.NotFound, ServiceFailure.Conflict }); Assert.Empty(evidence); }
         Assert.Equal(f.Purchase.Version, (await db.Enrollments.SingleAsync(x => x.Id == f.Enrollment)).CourseVersionId);
     }
-    [Phase1SqlTheory] [InlineData(true)] [InlineData(false)]
+    [Phase1SqlTheory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Same_video_resume_inherits_but_changed_video_does_not_and_history_survives(bool sameVideo)
     {
         using var p = await Provider(); var f = await Fixture(p); var initial = await Read(p, f); await Position(p, f, initial.ProgressToken, 45); await Complete(p, f);
@@ -151,7 +163,8 @@ public sealed class LessonProgressSqlServerTests
         Assert.Equal(ServiceFailure.NotFound, (await Reads(s, Gate(db)).LessonAsync(actor, f.Enrollment, f.Lesson)).Failure);
         var old = await db.LessonProgressRecords.AsNoTracking().SingleAsync(x => x.EnrollmentId == f.Enrollment && x.LessonId == f.Lesson); Assert.True(old.IsCompleted); Assert.Equal(45, old.LastPositionSeconds);
     }
-    [Phase1SqlFact] public async Task Invalid_duration_and_changed_actual_database_fail_closed()
+    [Phase1SqlFact]
+    public async Task Invalid_duration_and_changed_actual_database_fail_closed()
     {
         using var p = await Provider(); var f = await Fixture(p);
         using var scope = p.CreateScope(); var s = scope.ServiceProvider; var db = s.GetRequiredService<AppDbContext>();
@@ -160,12 +173,15 @@ public sealed class LessonProgressSqlServerTests
         Assert.Equal(ServiceFailure.Validation, (await Position(p, f, initial.ProgressToken, 1)).Failure);
         Assert.False(await db.LessonProgressRecords.AnyAsync(x => x.EnrollmentId == f.Enrollment));
         await db.Database.OpenConnectionAsync();
-        try {
+        try
+        {
             await db.Database.GetDbConnection().ChangeDatabaseAsync("master"); Assert.False(await Gate(db).IsEnabledAsync());
             await db.Database.GetDbConnection().ChangeDatabaseAsync(Phase1IsolatedEnvironmentTests.ApprovedCatalog); Assert.True(await Gate(db).IsEnabledAsync());
-        } finally { await db.Database.CloseConnectionAsync(); }
+        }
+        finally { await db.Database.CloseConnectionAsync(); }
     }
-    [Phase1SqlFact] public async Task All_lessons_complete_with_required_task_is_not_course_completion_and_invariants_hold()
+    [Phase1SqlFact]
+    public async Task All_lessons_complete_with_required_task_is_not_course_completion_and_invariants_hold()
     {
         using var p = await Provider(); var f = await Fixture(p);
         using (var setup = p.CreateScope()) { var db = setup.ServiceProvider.GetRequiredService<AppDbContext>(); db.CourseTasks.Add(new() { CourseVersionId = f.Purchase.Version, TitleEn = "Required task" }); await db.SaveChangesAsync(); }

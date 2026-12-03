@@ -19,13 +19,13 @@ public sealed class Phase5Options
     // Unset keeps the original explicit-allowlist behavior; older announcements are never selected.
     public DateTimeOffset? DeliverPublishedSince { get; set; }
 }
-public interface IPhase5MutationGate { Task<bool> IsEnabledAsync(Phase5Capability capability, CancellationToken ct=default); }
-public sealed class Phase5MutationGate(AppDbContext db,IOptions<Phase5Options> options):IPhase5MutationGate
+public interface IPhase5MutationGate { Task<bool> IsEnabledAsync(Phase5Capability capability, CancellationToken ct = default); }
+public sealed class Phase5MutationGate(AppDbContext db, IOptions<Phase5Options> options) : IPhase5MutationGate
 {
-    public async Task<bool> IsEnabledAsync(Phase5Capability capability,CancellationToken ct=default)
+    public async Task<bool> IsEnabledAsync(Phase5Capability capability, CancellationToken ct = default)
     {
-        var o=options.Value;
-        var enabled=capability switch{Phase5Capability.Reviews=>o.ReviewsEnabled,Phase5Capability.AccountSecurity=>o.AccountSecurityEnabled,_=>o.AnnouncementDeliveryEnabled};
-        return enabled && await new CompletionMutationGate(db,Options.Create(new CourseCompletionOptions{Enabled=true,ApprovedIsolatedDatabase=o.ApprovedIsolatedDatabase,ApprovedHostedDatabase=o.ApprovedHostedDatabase})).IsEnabledAsync(ct);
+        var o = options.Value;
+        var enabled = capability switch { Phase5Capability.Reviews => o.ReviewsEnabled, Phase5Capability.AccountSecurity => o.AccountSecurityEnabled, _ => o.AnnouncementDeliveryEnabled };
+        return enabled && await new CompletionMutationGate(db, Options.Create(new CourseCompletionOptions { Enabled = true, ApprovedIsolatedDatabase = o.ApprovedIsolatedDatabase, ApprovedHostedDatabase = o.ApprovedHostedDatabase })).IsEnabledAsync(ct);
     }
 }

@@ -10,19 +10,20 @@ public sealed class VersionLocalDbFactAttribute : FactAttribute
 {
     public VersionLocalDbFactAttribute()
     {
-        var value=Environment.GetEnvironmentVariable("ESHAM_ACCOUNT_TEST_SQLSERVER");
-        if(Environment.GetEnvironmentVariable("ESHAM_RUN_ISOLATED_SQL_TESTS")!="1" || string.IsNullOrWhiteSpace(value)
-            || !new SqlConnectionStringBuilder(value).DataSource.StartsWith("(localdb)\\",StringComparison.OrdinalIgnoreCase))
-            Skip="Requires explicit isolated LocalDB opt-in; never creates a hosted database.";
+        var value = Environment.GetEnvironmentVariable("ESHAM_ACCOUNT_TEST_SQLSERVER");
+        if (Environment.GetEnvironmentVariable("ESHAM_RUN_ISOLATED_SQL_TESTS") != "1" || string.IsNullOrWhiteSpace(value)
+            || !new SqlConnectionStringBuilder(value).DataSource.StartsWith("(localdb)\\", StringComparison.OrdinalIgnoreCase))
+            Skip = "Requires explicit isolated LocalDB opt-in; never creates a hosted database.";
     }
 }
 public sealed class CourseVersionBackfillSqlTests
 {
-    [VersionLocalDbFact] public async Task Additive_migration_preserves_populated_legacy_data_without_inventing_lineage_or_notifications()
+    [VersionLocalDbFact]
+    public async Task Additive_migration_preserves_populated_legacy_data_without_inventing_lineage_or_notifications()
     {
-        var parsed=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ESHAM_ACCOUNT_TEST_SQLSERVER"));
-        Assert.StartsWith("Esham_AccountTests_",parsed.InitialCatalog);parsed.InitialCatalog="Esham_AccountTests_Backfill_"+Guid.NewGuid().ToString("N");
-        await using var db=new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(parsed.ConnectionString).Options);
+        var parsed = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ESHAM_ACCOUNT_TEST_SQLSERVER"));
+        Assert.StartsWith("Esham_AccountTests_", parsed.InitialCatalog); parsed.InitialCatalog = "Esham_AccountTests_Backfill_" + Guid.NewGuid().ToString("N");
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(parsed.ConnectionString).Options);
         await db.GetService<IMigrator>().MigrateAsync("20261023195532_AddEshamDomainModel");
         await db.Database.ExecuteSqlRawAsync(@"
 DECLARE @now datetimeoffset=SYSUTCDATETIME();
@@ -59,14 +60,14 @@ INSERT INTO CourseReviews (Id,EnrollmentId,Rating,Comment,CreatedAt,UpdatedAt)
 VALUES (NEWID(),'70000000-0000-4000-8000-000000000001',5,'Original review',@now,@now);
 ");
         await db.Database.MigrateAsync();
-        var lessons=await db.Lessons.OrderBy(x=>x.Id).ToListAsync();Assert.All(lessons,x=>Assert.Equal(x.Id,x.LogicalLessonId));Assert.NotEqual(lessons[0].LogicalLessonId,lessons[1].LogicalLessonId);
-        Assert.All(await db.CourseTasks.ToListAsync(),x=>Assert.Equal(x.Id,x.LogicalTaskId));
-        Assert.Equal(4,await db.EnrollmentVersionAccess.CountAsync());Assert.False(await db.EnrollmentVersionAccess.AnyAsync(x=>x.Enrollment.LearnerUserId=="canceled"));
-        Assert.Empty(await db.Notifications.ToListAsync());Assert.Null((await db.Certificates.SingleAsync()).CourseVersionId);Assert.Null((await db.CourseReviews.SingleAsync()).CourseVersionId);
-        var progress=await db.LessonProgressRecords.SingleAsync();Assert.True(progress.IsCompleted);Assert.Equal(90,progress.LastPositionSeconds);
-        Assert.Equal("Historical answer",(await db.TaskSubmissions.SingleAsync()).AnswerText);
+        var lessons = await db.Lessons.OrderBy(x => x.Id).ToListAsync(); Assert.All(lessons, x => Assert.Equal(x.Id, x.LogicalLessonId)); Assert.NotEqual(lessons[0].LogicalLessonId, lessons[1].LogicalLessonId);
+        Assert.All(await db.CourseTasks.ToListAsync(), x => Assert.Equal(x.Id, x.LogicalTaskId));
+        Assert.Equal(4, await db.EnrollmentVersionAccess.CountAsync()); Assert.False(await db.EnrollmentVersionAccess.AnyAsync(x => x.Enrollment.LearnerUserId == "canceled"));
+        Assert.Empty(await db.Notifications.ToListAsync()); Assert.Null((await db.Certificates.SingleAsync()).CourseVersionId); Assert.Null((await db.CourseReviews.SingleAsync()).CourseVersionId);
+        var progress = await db.LessonProgressRecords.SingleAsync(); Assert.True(progress.IsCompleted); Assert.Equal(90, progress.LastPositionSeconds);
+        Assert.Equal("Historical answer", (await db.TaskSubmissions.SingleAsync()).AnswerText);
         Assert.Null((await db.TaskSubmissions.SingleAsync()).IsOptionalAtCreation);
-        Assert.All(await db.Enrollments.ToListAsync(),x=>Assert.Equal(Guid.Parse("30000000-0000-4000-8000-000000000001"),x.CourseVersionId));
-        Assert.NotNull((await db.Enrollments.SingleAsync(x=>x.Status=="completed")).CompletedAt);
+        Assert.All(await db.Enrollments.ToListAsync(), x => Assert.Equal(Guid.Parse("30000000-0000-4000-8000-000000000001"), x.CourseVersionId));
+        Assert.NotNull((await db.Enrollments.SingleAsync(x => x.Status == "completed")).CompletedAt);
     }
 }

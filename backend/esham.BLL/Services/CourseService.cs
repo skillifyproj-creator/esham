@@ -56,11 +56,11 @@ public sealed class CourseService(AppDbContext db) : ICourseService
             // actor. Serializable absent-key probes otherwise acquire course-index locks
             // after the user, inverting existing authoring's course -> user order.
             // The creation gate serializes competing range reservations/conversions.
-            await CreationMutationAuthorization.SerializeAsync(db,CreationMutationAuthorization.Courses,ct);
+            await CreationMutationAuthorization.SerializeAsync(db, CreationMutationAuthorization.Courses, ct);
             var replay = await (db.Database.IsSqlServer()
                 ? db.Courses.FromSqlInterpolated($"SELECT * FROM [Courses] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={courseId}")
-                : db.Courses).AsNoTracking().SingleOrDefaultAsync(x=>x.Id==courseId,ct);
-            if(!await CreationMutationAuthorization.CurrentAsync(db,actor,"INSTRUCTOR",ct))return Denied<CourseDetailResponseDto>();
+                : db.Courses).AsNoTracking().SingleOrDefaultAsync(x => x.Id == courseId, ct);
+            if (!await CreationMutationAuthorization.CurrentAsync(db, actor, "INSTRUCTOR", ct)) return Denied<CourseDetailResponseDto>();
             if (replay?.OwnerUserId == actor.UserId && replay.DraftVersionId == versionId)
                 return await GetAsync(courseId, actor, ct);
             var referenceError = await ValidateReferences(request, actor.UserId, ct);
@@ -69,8 +69,15 @@ public sealed class CourseService(AppDbContext db) : ICourseService
             var course = new Course { Id = courseId, OwnerUserId = actor.UserId, CreatedAt = now, UpdatedAt = now };
             db.Courses.Add(course);
             await db.SaveChangesAsync(ct);
-            var version = new CourseVersion { Id = versionId, CourseId = courseId, VersionNumber = 1,
-                ReviewStatus = CourseReviewStatuses.Draft, CreatedAt = now, UpdatedAt = now };
+            var version = new CourseVersion
+            {
+                Id = versionId,
+                CourseId = courseId,
+                VersionNumber = 1,
+                ReviewStatus = CourseReviewStatuses.Draft,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
             Apply(version, request); db.CourseVersions.Add(version);
             await db.SaveChangesAsync(ct);
             course.DraftVersionId = versionId;
@@ -114,12 +121,14 @@ public sealed class CourseService(AppDbContext db) : ICourseService
             if (course.OwnerUserId != actor.UserId) return ServiceResult<CourseVersionResponseDto>.Fail(ServiceFailure.Forbidden, "Only the course owner can edit its draft.");
             var user = await (db.Database.IsSqlServer()
                 ? db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id]={actor.UserId}")
-                : db.Users).SingleOrDefaultAsync(x=>x.Id==actor.UserId,ct);
+                : db.Users).SingleOrDefaultAsync(x => x.Id == actor.UserId, ct);
             if (user is null || user.LockoutEnabled && user.LockoutEnd > DateTimeOffset.UtcNow
-                || !await (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
-                           where membership.UserId==actor.UserId && role.NormalizedName=="INSTRUCTOR" select membership).AnyAsync(ct))
+                || !await (from membership in db.UserRoles
+                           join role in db.Roles on membership.RoleId equals role.Id
+                           where membership.UserId == actor.UserId && role.NormalizedName == "INSTRUCTOR"
+                           select membership).AnyAsync(ct))
                 return Denied<CourseVersionResponseDto>();
-            var draft = await db.CourseVersions.SingleOrDefaultAsync(x=>x.Id==course.DraftVersionId,ct);
+            var draft = await db.CourseVersions.SingleOrDefaultAsync(x => x.Id == course.DraftVersionId, ct);
             if (draft is null || draft.Id == course.PublishedVersionId || draft.ReviewStatus != CourseReviewStatuses.Draft)
                 return ServiceResult<CourseVersionResponseDto>.Fail(ServiceFailure.Conflict, "An editable draft is required. Pending/published versions cannot be edited; cloning or reopening is outside this phase.");
             if ((request.ProvidedFields.Contains(nameof(request.CategoryId)) && request.CategoryId is null)
@@ -175,10 +184,15 @@ public sealed class CourseService(AppDbContext db) : ICourseService
     {
         var values = await PublicQuery().OrderByDescending(x => x.PublishedVersion!.ApprovedAt).ThenBy(x => x.Id).Select(PublicProjection).ToListAsync(ct);
         static string? Preview(string? value) => value?.Length > 300 ? value[..300] : value;
-        var ratings = await db.CourseReviews.AsNoTracking().Where(x => PublicQuery().Any(c=>c.Id==x.Enrollment.CourseId))
-            .GroupBy(x=>x.Enrollment.CourseId).Select(g=>new{Id=g.Key,Count=g.Count(),Average=g.Average(x=>(double)x.Rating)}).ToDictionaryAsync(x=>x.Id,ct);
-        return values.Select(x => x with { DescriptionAr = Preview(x.DescriptionAr), DescriptionEn = Preview(x.DescriptionEn),
-            RatingCount=ratings.TryGetValue(x.CourseId,out var r)?r.Count:0, AverageRating=ratings.TryGetValue(x.CourseId,out var avg)?avg.Average:null }).ToList();
+        var ratings = await db.CourseReviews.AsNoTracking().Where(x => PublicQuery().Any(c => c.Id == x.Enrollment.CourseId))
+            .GroupBy(x => x.Enrollment.CourseId).Select(g => new { Id = g.Key, Count = g.Count(), Average = g.Average(x => (double)x.Rating) }).ToDictionaryAsync(x => x.Id, ct);
+        return values.Select(x => x with
+        {
+            DescriptionAr = Preview(x.DescriptionAr),
+            DescriptionEn = Preview(x.DescriptionEn),
+            RatingCount = ratings.TryGetValue(x.CourseId, out var r) ? r.Count : 0,
+            AverageRating = ratings.TryGetValue(x.CourseId, out var avg) ? avg.Average : null
+        }).ToList();
     }
     public async Task<ServiceResult<PublicCourseResponseDto>> GetPublicAsync(Guid id, CancellationToken ct = default)
     {
@@ -193,8 +207,13 @@ public sealed class CourseService(AppDbContext db) : ICourseService
                     .Select(l => new PublicLessonOutlineDto(l.Id, l.TitleAr, l.TitleEn, l.ContentType, l.DurationSeconds)).ToList())).ToListAsync(ct);
         var taskCount = await db.CourseTasks.CountAsync(x => x.CourseVersionId == value.PublishedVersionId, ct);
         var ratings = await db.CourseReviews.AsNoTracking().Where(x => x.Enrollment.CourseId == id).Select(x => x.Rating).ToListAsync(ct);
-        return ServiceResult<PublicCourseResponseDto>.Ok(value with {
-            Objectives = objectives.Select(o => new ObjectiveDto(o.Ar, o.En)).ToList(), Sections = sections,
-            TaskCount = taskCount, RatingCount = ratings.Count, AverageRating = ratings.Count == 0 ? null : ratings.Average() });
+        return ServiceResult<PublicCourseResponseDto>.Ok(value with
+        {
+            Objectives = objectives.Select(o => new ObjectiveDto(o.Ar, o.En)).ToList(),
+            Sections = sections,
+            TaskCount = taskCount,
+            RatingCount = ratings.Count,
+            AverageRating = ratings.Count == 0 ? null : ratings.Average()
+        });
     }
 }

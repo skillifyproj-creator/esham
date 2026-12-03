@@ -120,8 +120,16 @@ public sealed class Phase1IsolatedEnvironmentTests
             var course = await db.Courses.FromSqlInterpolated($"SELECT * FROM [Courses] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={fixture.StaleCourseId}").SingleAsync();
             Assert.Equal(fixture.Instructor.Id, course.OwnerUserId);
             var previous = await db.CourseVersions.SingleAsync(x => x.Id == course.PublishedVersionId);
-            var next = new CourseVersion { CourseId = course.Id, CategoryId = previous.CategoryId, VersionNumber = previous.VersionNumber + 1,
-                TitleEn = previous.TitleEn, TitleAr = previous.TitleAr, ReviewStatus = "approved", ApprovedAt = DateTimeOffset.UtcNow };
+            var next = new CourseVersion
+            {
+                CourseId = course.Id,
+                CategoryId = previous.CategoryId,
+                VersionNumber = previous.VersionNumber + 1,
+                TitleEn = previous.TitleEn,
+                TitleAr = previous.TitleAr,
+                ReviewStatus = "approved",
+                ApprovedAt = DateTimeOffset.UtcNow
+            };
             db.CourseVersions.Add(next); await db.SaveChangesAsync(); var oldId = course.PublishedVersionId; course.PublishedVersionId = course.DraftVersionId = next.Id;
             await new CourseVersionUpdates(db, new NotificationWriter(db)).StagePublicationAsync(course, next, oldId);
             await db.SaveChangesAsync(); await tx.CommitAsync();

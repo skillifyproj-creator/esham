@@ -10,7 +10,8 @@ namespace esham.Tests;
 
 public sealed class CatalogSeedTests
 {
-    [Fact] public async Task Categories_reuse_existing_programming_preserve_custom_records_and_are_idempotent()
+    [Fact]
+    public async Task Categories_reuse_existing_programming_preserve_custom_records_and_are_idempotent()
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var programming = new Category { NameAr = "البرمجة", NameEn = " programming ", IsActive = false, DisplayOrder = 99 };
@@ -28,7 +29,9 @@ public sealed class CatalogSeedTests
         }
         Assert.Equal("Preserved", (await db.Categories.SingleAsync(x => x.Id == custom.Id)).DescriptionEn);
     }
-    [Theory] [InlineData(true)] [InlineData(false)]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Ambiguous_names_and_reserved_id_collisions_never_merge_or_take_over_user_categories(bool ambiguous)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -38,7 +41,8 @@ public sealed class CatalogSeedTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => DefaultCategorySeeder.SeedAsync(db));
         Assert.Equal(ambiguous ? 2 : 1, await db.Categories.AsNoTracking().CountAsync());
     }
-    [Fact] public async Task Demo_seeding_uses_dedicated_locked_owner_publishes_each_category_and_preserves_real_courses()
+    [Fact]
+    public async Task Demo_seeding_uses_dedicated_locked_owner_publishes_each_category_and_preserves_real_courses()
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
         var db = s.GetRequiredService<AppDbContext>(); var users = s.GetRequiredService<UserManager<ApplicationUser>>(); var roles = s.GetRequiredService<RoleManager<IdentityRole>>();
@@ -66,7 +70,8 @@ public sealed class CatalogSeedTests
         Assert.All(await db.Courses.Where(x => x.OwnerUserId == DemoCourseSeeder.OwnerId).ToListAsync(), x => { Assert.NotNull(x.PublishedVersionId); Assert.Null(x.DraftVersionId); Assert.True(x.EnrollmentPaused); });
         Assert.Empty(await db.Wallets.ToListAsync()); Assert.Empty(await db.Notifications.ToListAsync());
     }
-    [Fact] public async Task Existing_account_with_reserved_email_is_not_adopted_as_demo_owner()
+    [Fact]
+    public async Task Existing_account_with_reserved_email_is_not_adopted_as_demo_owner()
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider; var db = s.GetRequiredService<AppDbContext>();
         var users = s.GetRequiredService<UserManager<ApplicationUser>>(); var roles = s.GetRequiredService<RoleManager<IdentityRole>>();

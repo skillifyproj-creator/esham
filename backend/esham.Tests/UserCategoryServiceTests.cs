@@ -88,8 +88,11 @@ public sealed class UserCategoryServiceTests
         await db.SaveChangesAsync();
         Guid[]? ids = invalid switch
         {
-            "inactive" => [original.Id, inactive.Id], "missing" => [original.Id, Guid.NewGuid()],
-            "duplicate" => [original.Id, original.Id], "emptyGuid" => [Guid.Empty], _ => null,
+            "inactive" => [original.Id, inactive.Id],
+            "missing" => [original.Id, Guid.NewGuid()],
+            "duplicate" => [original.Id, original.Id],
+            "emptyGuid" => [Guid.Empty],
+            _ => null,
         };
         var result = await Service(services).ReplaceCurrentAsync(Principal(id), "learning", new(ids));
         Assert.Equal(ServiceFailure.Validation, result.Failure);

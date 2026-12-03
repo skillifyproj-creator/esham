@@ -99,8 +99,10 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
                     ? db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id]={actor.UserId}")
                     : db.Users).SingleOrDefaultAsync(x => x.Id == actor.UserId, ct);
                 if (user is null || user.LockoutEnabled && user.LockoutEnd > DateTimeOffset.UtcNow
-                    || !await (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
-                               where membership.UserId == actor.UserId && role.NormalizedName == requiredRole select membership).AnyAsync(ct))
+                    || !await (from membership in db.UserRoles
+                               join role in db.Roles on membership.RoleId equals role.Id
+                               where membership.UserId == actor.UserId && role.NormalizedName == requiredRole
+                               select membership).AnyAsync(ct))
                     return Fail<Guid>(ServiceFailure.Forbidden, "Current role membership and an unlocked account are required.");
                 course.DraftVersion = await db.CourseVersions.SingleOrDefaultAsync(x => x.Id == course.DraftVersionId, ct);
             }
@@ -114,9 +116,20 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
         });
     }
     private void Log(Course course, CourseVersion version, CourseActor actor, string action, string previous, string? details = null) =>
-        db.AdminActivityLogs.Add(new() { ActorUserId = actor.UserId, Action = action, TargetType = "CourseVersion", TargetId = version.Id.ToString(),
-            TargetName = version.TitleEn ?? version.TitleAr, CourseId = course.Id, CourseVersionId = version.Id, CategoryId = version.CategoryId,
-            PreviousState = previous, NewState = version.ReviewStatus, Details = details });
+        db.AdminActivityLogs.Add(new()
+        {
+            ActorUserId = actor.UserId,
+            Action = action,
+            TargetType = "CourseVersion",
+            TargetId = version.Id.ToString(),
+            TargetName = version.TitleEn ?? version.TitleAr,
+            CourseId = course.Id,
+            CourseVersionId = version.Id,
+            CategoryId = version.CategoryId,
+            PreviousState = previous,
+            NewState = version.ReviewStatus,
+            Details = details
+        });
     public Task<ServiceResult<Guid>> SubmitAsync(Guid courseId, CourseActor actor, VersionActionRequest request, CancellationToken ct = default) =>
         Change(courseId, async course =>
         {
@@ -199,10 +212,20 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             var source = course.DraftVersion;
             if (source == null || source.Id != request.ExpectedVersionId || source.ReviewStatus is not ("approved" or "rejected" or "changes_requested"))
                 return Fail<Guid>(ServiceFailure.Conflict, "Create a revision from the current decided version only.");
-            var clone = new CourseVersion { CourseId = course.Id,
+            var clone = new CourseVersion
+            {
+                CourseId = course.Id,
                 VersionNumber = await db.CourseVersions.Where(x => x.CourseId == course.Id).MaxAsync(x => x.VersionNumber, ct) + 1,
-                CategoryId = source.CategoryId, TitleAr = source.TitleAr, TitleEn = source.TitleEn, DescriptionAr = source.DescriptionAr, DescriptionEn = source.DescriptionEn,
-                Objectives = source.Objectives.Select(x => new LocalizedText(x.Ar, x.En)).ToList(), Language = source.Language, Level = source.Level, CoverMediaAssetId = source.CoverMediaAssetId };
+                CategoryId = source.CategoryId,
+                TitleAr = source.TitleAr,
+                TitleEn = source.TitleEn,
+                DescriptionAr = source.DescriptionAr,
+                DescriptionEn = source.DescriptionEn,
+                Objectives = source.Objectives.Select(x => new LocalizedText(x.Ar, x.En)).ToList(),
+                Language = source.Language,
+                Level = source.Level,
+                CoverMediaAssetId = source.CoverMediaAssetId
+            };
             db.CourseVersions.Add(clone);
             var sections = await db.CourseSections.Include(x => x.Lessons).ThenInclude(x => x.Attachments).Where(x => x.CourseVersionId == source.Id).ToListAsync(ct);
             var sectionIds = new Dictionary<Guid, Guid>();
@@ -212,10 +235,21 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
                 sectionIds.Add(section.Id, copy.Id); db.CourseSections.Add(copy);
                 foreach (var lesson in section.Lessons)
                 {
-                    var next = new Lesson { LogicalLessonId = lesson.LogicalLessonId, CourseSectionId = copy.Id, TitleAr = lesson.TitleAr, TitleEn = lesson.TitleEn,
-                        DescriptionAr = lesson.DescriptionAr, DescriptionEn = lesson.DescriptionEn,
-                        Objectives = lesson.Objectives?.Select(x => new LocalizedText(x.Ar, x.En)).ToList(), ContentType = lesson.ContentType,
-                        DurationSeconds = lesson.DurationSeconds, SortOrder = lesson.SortOrder, IsPreview = lesson.IsPreview, PrimaryVideoMediaAssetId = lesson.PrimaryVideoMediaAssetId };
+                    var next = new Lesson
+                    {
+                        LogicalLessonId = lesson.LogicalLessonId,
+                        CourseSectionId = copy.Id,
+                        TitleAr = lesson.TitleAr,
+                        TitleEn = lesson.TitleEn,
+                        DescriptionAr = lesson.DescriptionAr,
+                        DescriptionEn = lesson.DescriptionEn,
+                        Objectives = lesson.Objectives?.Select(x => new LocalizedText(x.Ar, x.En)).ToList(),
+                        ContentType = lesson.ContentType,
+                        DurationSeconds = lesson.DurationSeconds,
+                        SortOrder = lesson.SortOrder,
+                        IsPreview = lesson.IsPreview,
+                        PrimaryVideoMediaAssetId = lesson.PrimaryVideoMediaAssetId
+                    };
                     db.Lessons.Add(next);
                     foreach (var a in lesson.Attachments) db.LessonAttachments.Add(new() { LessonId = next.Id, MediaAssetId = a.MediaAssetId, DisplayName = a.DisplayName, SortOrder = a.SortOrder });
                 }
@@ -223,10 +257,20 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             var tasks = await db.CourseTasks.Include(x => x.Attachments).Where(x => x.CourseVersionId == source.Id).ToListAsync(ct);
             foreach (var task in tasks)
             {
-                var copy = new CourseTask { LogicalTaskId = task.LogicalTaskId, CourseVersionId = clone.Id, DisplaySectionId = task.DisplaySectionId is Guid sid ? sectionIds[sid] : null,
-                    TitleAr = task.TitleAr, TitleEn = task.TitleEn, DescriptionAr = task.DescriptionAr, DescriptionEn = task.DescriptionEn,
+                var copy = new CourseTask
+                {
+                    LogicalTaskId = task.LogicalTaskId,
+                    CourseVersionId = clone.Id,
+                    DisplaySectionId = task.DisplaySectionId is Guid sid ? sectionIds[sid] : null,
+                    TitleAr = task.TitleAr,
+                    TitleEn = task.TitleEn,
+                    DescriptionAr = task.DescriptionAr,
+                    DescriptionEn = task.DescriptionEn,
                     Instructions = task.Instructions == null ? null : new(task.Instructions.Ar, task.Instructions.En),
-                    Requirements = task.Requirements?.Select(x => new LocalizedText(x.Ar, x.En)).ToList(), SortOrder = task.SortOrder, IsReady = task.IsReady };
+                    Requirements = task.Requirements?.Select(x => new LocalizedText(x.Ar, x.En)).ToList(),
+                    SortOrder = task.SortOrder,
+                    IsReady = task.IsReady
+                };
                 db.CourseTasks.Add(copy);
                 foreach (var a in task.Attachments) db.TaskAttachments.Add(new() { CourseTaskId = copy.Id, MediaAssetId = a.MediaAssetId, DisplayName = a.DisplayName, SortOrder = a.SortOrder });
             }

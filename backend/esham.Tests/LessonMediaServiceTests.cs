@@ -43,7 +43,8 @@ public sealed class LessonMediaServiceTests
     private static VideoUploadRequest Request(Guid? id = null, Guid? source = null) => new(id ?? Guid.NewGuid(), "lesson.webm", "video/webm", 5, source);
     private static MemoryStream Bytes(byte value = 1) => new([value, 2, 3, 4]);
 
-    [Fact] public async Task Second_video_requires_explicit_current_relationship_and_remove_allows_new_add()
+    [Fact]
+    public async Task Second_video_requires_explicit_current_relationship_and_remove_allows_new_add()
     {
         await using var db = Context(); var d = await Seed(db); var store = new MemoryStorage(); var service = new LessonMediaService(db, store);
         var first = (await service.UploadAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner, Request(), Bytes())).Value!;
@@ -59,7 +60,8 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.None, (await service.UploadAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner, Request(), Bytes(9))).Failure);
         Assert.Single(await db.LessonAttachments.ToListAsync()); Assert.Equal(3, await db.MediaAssets.CountAsync());
     }
-    [Fact] public async Task Legacy_normalization_keeps_selected_primary_and_all_media_and_source_history()
+    [Fact]
+    public async Task Legacy_normalization_keeps_selected_primary_and_all_media_and_source_history()
     {
         await using var db = Context(); var d = await Seed(db); var store = new MemoryStorage(); var service = new LessonMediaService(db, store);
         var first = (await service.UploadAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner, Request(), Bytes())).Value!;
@@ -75,7 +77,10 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.Conflict, (await service.NormalizeAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner)).Failure);
     }
 
-    [Theory] [InlineData(false, "teacher")] [InlineData(true, "stranger")] [InlineData(false, "")]
+    [Theory]
+    [InlineData(false, "teacher")]
+    [InlineData(true, "stranger")]
+    [InlineData(false, "")]
     public async Task All_media_operations_require_owner_instructor_before_storage(bool instructor, string user)
     {
         await using var db = Context(); var d = await Seed(db); var store = new MemoryStorage(); var service = new LessonMediaService(db, store);
@@ -86,8 +91,13 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.Forbidden, (await service.OpenAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Guid.NewGuid(), actor)).Failure);
         Assert.Empty(store.Files); Assert.Empty(await db.MediaAssets.ToListAsync());
     }
-    [Theory] [InlineData("approved")] [InlineData("pending")] [InlineData("rejected")] [InlineData("published")]
-    [InlineData("no-draft")] [InlineData("approved-at")]
+    [Theory]
+    [InlineData("approved")]
+    [InlineData("pending")]
+    [InlineData("rejected")]
+    [InlineData("published")]
+    [InlineData("no-draft")]
+    [InlineData("approved-at")]
     public async Task Immutable_or_missing_drafts_reject_media(string state)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -101,7 +111,9 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.Conflict, (await service.OpenAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Guid.NewGuid(), Owner)).Failure);
         Assert.Empty(store.Files);
     }
-    [Theory] [InlineData(true)] [InlineData(false)]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Foreign_course_or_historical_version_lessons_are_rejected(bool historical)
     {
         await using var db = Context(); var d = await Seed(db); var other = await Seed(db);
@@ -118,7 +130,8 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.NotFound, (await service.GetAsync(d.Course.Id, d.Section.Id, other.Lesson.Id, Owner)).Failure);
         Assert.Empty(store.Files);
     }
-    [Fact] public async Task Upload_retry_derivation_stream_and_detach_preserve_source_bytes_and_pending_screening()
+    [Fact]
+    public async Task Upload_retry_derivation_stream_and_detach_preserve_source_bytes_and_pending_screening()
     {
         await using var db = Context(); var d = await Seed(db); var store = new MemoryStorage(); var service = new LessonMediaService(db, store);
         var request = Request();
@@ -139,7 +152,8 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.NotFound, (await service.DetachAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, derived.AttachmentId, Owner)).Failure);
         Assert.Equal(ServiceFailure.NotFound, (await service.DetachAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, original.AttachmentId, Owner)).Failure);
     }
-    [Fact] public async Task Foreign_source_upload_identity_and_attachment_cannot_cross_lessons_or_versions()
+    [Fact]
+    public async Task Foreign_source_upload_identity_and_attachment_cannot_cross_lessons_or_versions()
     {
         await using var db = Context(); var d = await Seed(db); var other = await Seed(db); var store = new MemoryStorage(); var service = new LessonMediaService(db, store);
         var request = Request(); var original = (await service.UploadAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner, request, Bytes())).Value!;
@@ -153,14 +167,16 @@ public sealed class LessonMediaServiceTests
             new(null, "Cross reference", 0, PrimaryVideoMediaAssetId: original.MediaAssetId));
         Assert.Equal(ServiceFailure.Validation, metadata.Failure);
     }
-    [Fact] public async Task Draft_is_rechecked_after_streaming_and_failed_upload_file_is_removed()
+    [Fact]
+    public async Task Draft_is_rechecked_after_streaming_and_failed_upload_file_is_removed()
     {
         await using var db = Context(); var d = await Seed(db); var store = new MemoryStorage();
         store.BeforeSave = async () => { var draft = await db.CourseVersions.SingleAsync(); draft.ReviewStatus = "approved"; await db.SaveChangesAsync(); };
         var result = await new LessonMediaService(db, store).UploadAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner, Request(), Bytes());
         Assert.Equal(ServiceFailure.Conflict, result.Failure); Assert.Empty(store.Files); Assert.Empty(await db.MediaAssets.ToListAsync());
     }
-    [Fact] public async Task Invalid_metadata_and_article_upload_do_not_create_assets()
+    [Fact]
+    public async Task Invalid_metadata_and_article_upload_do_not_create_assets()
     {
         await using var db = Context(); var d = await Seed(db); var store = new MemoryStorage(); var service = new LessonMediaService(db, store); var valid = Request();
         foreach (var request in new[] { valid with { FileName = "../video.webm" }, valid with { ContentType = "text/html" },
@@ -170,7 +186,8 @@ public sealed class LessonMediaServiceTests
         Assert.Equal(ServiceFailure.Conflict, (await service.UploadAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner, valid, Bytes())).Failure);
         Assert.Empty(store.Files); Assert.Empty(await db.MediaAssets.ToListAsync());
     }
-    [Fact] public async Task Local_storage_hashes_streams_enforces_limit_signature_and_opaque_keys()
+    [Fact]
+    public async Task Local_storage_hashes_streams_enforces_limit_signature_and_opaque_keys()
     {
         var root = Path.Combine(Path.GetTempPath(), "esham-media-test-" + Guid.NewGuid().ToString("N"));
         try

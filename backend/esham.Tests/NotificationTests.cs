@@ -25,8 +25,15 @@ public sealed class NotificationTests
         s.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>());
     internal static Notification Item(string recipient, Guid? id = null, DateTimeOffset? at = null, bool read = false) => new()
     {
-        Id = id ?? Guid.NewGuid(), RecipientUserId = recipient, NotificationType = "test.message", TitleAr = "رسالة", TitleEn = "Message",
-        MessageAr = "محتوى حقيقي", MessageEn = "Real message", CreatedAt = at ?? DateTimeOffset.UtcNow, IsRead = read,
+        Id = id ?? Guid.NewGuid(),
+        RecipientUserId = recipient,
+        NotificationType = "test.message",
+        TitleAr = "رسالة",
+        TitleEn = "Message",
+        MessageAr = "محتوى حقيقي",
+        MessageEn = "Real message",
+        CreatedAt = at ?? DateTimeOffset.UtcNow,
+        IsRead = read,
         ReadAt = read ? DateTimeOffset.UtcNow.AddHours(-1) : null,
     };
 
@@ -86,7 +93,10 @@ public sealed class NotificationTests
     }
 
     [Theory]
-    [InlineData("anonymous")] [InlineData("forged")] [InlineData("missing")] [InlineData("locked")]
+    [InlineData("anonymous")]
+    [InlineData("forged")]
+    [InlineData("missing")]
+    [InlineData("locked")]
     public async Task Personal_operations_require_a_valid_unlocked_current_account(string kind)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
@@ -94,7 +104,8 @@ public sealed class NotificationTests
         {
             "anonymous" => new ClaimsPrincipal(new ClaimsIdentity()),
             "forged" => new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id)])),
-            "missing" => Principal(Guid.NewGuid().ToString()), _ => Principal(id),
+            "missing" => Principal(Guid.NewGuid().ToString()),
+            _ => Principal(id),
         };
         if (kind == "locked")
         {
@@ -109,7 +120,10 @@ public sealed class NotificationTests
     }
 
     [Theory]
-    [InlineData(0, 20)] [InlineData(1, 0)] [InlineData(1, 101)] [InlineData(int.MaxValue, 100)]
+    [InlineData(0, 20)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    [InlineData(int.MaxValue, 100)]
     public async Task Invalid_pagination_is_rejected(int page, int size)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
@@ -118,7 +132,8 @@ public sealed class NotificationTests
     }
 
     [Theory]
-    [InlineData("notification-1")] [InlineData("00000000-0000-0000-0000-000000000000")]
+    [InlineData("notification-1")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
     public async Task Invalid_notification_identifiers_are_rejected(string id)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
@@ -145,15 +160,23 @@ public sealed class NotificationTests
     }
 
     [Theory]
-    [InlineData("recipient")] [InlineData("title")] [InlineData("message")] [InlineData("id")]
+    [InlineData("recipient")]
+    [InlineData("title")]
+    [InlineData("message")]
+    [InlineData("id")]
     public async Task Writer_rejects_invalid_internal_events(string invalid)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
         var user = await Seed(s); var db = s.GetRequiredService<AppDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var input = new CreateNotification(Guid.NewGuid(), user, "event", null, "Title", null, "Message");
-        input = invalid switch { "recipient" => input with { RecipientUserId = "missing" }, "title" => input with { TitleEn = new string('x', 201) },
-            "message" => input with { MessageEn = null }, _ => input with { Id = Guid.Empty } };
+        input = invalid switch
+        {
+            "recipient" => input with { RecipientUserId = "missing" },
+            "title" => input with { TitleEn = new string('x', 201) },
+            "message" => input with { MessageEn = null },
+            _ => input with { Id = Guid.Empty }
+        };
         await Assert.ThrowsAsync<ArgumentException>(() => new NotificationWriter(db).StageAsync(input));
         Assert.Empty(db.Notifications.Local);
     }
