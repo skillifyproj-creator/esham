@@ -115,3 +115,23 @@ test('busy or rate-limited video models fall back to the lighter model', async (
   assert.deepEqual(seen,['busy','busy','limited','lite']);
   await assert.rejects(reviewVideo(Buffer.from('x'),{mimeType:'video/webm',duration:2,mediaId:'m'},{apiKey:'k',model:'limited',fallbackModels:[],fetcher,retryDelay:0}),/screening-rate-limit/);
 });
+
+test('written or spoken insults are flagged even when the model calls the video clean', async () => {
+  const { offensiveWords } = await import('../src/gemini.mjs');
+  assert.deepEqual(offensiveWords(['يا حمار، أنت غبي']).sort(), ['غبي', 'يا حمار'].sort());
+  assert.deepEqual(offensiveWords(['STUPID IDIOT']), ['stupid', 'idiot']);
+  assert.deepEqual(offensiveWords(['الكلب حيوان أليف والحمار يحمل الأثقال', 'دالة SUM تجمع الأرقام']), []);
+  const missed = { visibleText: ['الدرس الأول', 'أنت غبي'], speech: '', complete: true, verdict: 'no-flags', findings: [] };
+  const result = await reviewVideo(Buffer.from('test'), metadata, { apiKey: 'test', model: 'test', fetcher: async (url, options) => {
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body.generationConfig.responseSchema.propertyOrdering.slice(0, 2), ['visibleText', 'speech']);
+    assert.match(body.systemInstruction.parts[0].text, /offensive-language/);
+    return google(missed)();
+  } });
+  assert.equal(result.status, 'review');
+  assert.equal(result.findings[0].category, 'offensive-language');
+  assert.equal(result.version, 'gemini-review-v2');
+  assert.equal('visibleText' in result, false);
+  const video = { mediaId: metadata.mediaId, durationSeconds: metadata.duration, screening: result };
+  assert.equal(matchingScreening(video).status, 'review');
+});

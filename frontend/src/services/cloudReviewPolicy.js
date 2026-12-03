@@ -1,7 +1,12 @@
-export const CLOUD_REVIEW_VERSION = 'gemini-review-v1';
-const categories = ['blood', 'burn', 'fire-risk', 'violence', 'sexual', 'uncertain'];
+export const CLOUD_REVIEW_VERSION = 'gemini-review-v2';
+// v2 also reads written text and speech (insults, hate, dangerous acts). v1 results stay valid until rescanned.
+const categoriesByVersion = {
+  'gemini-review-v1': ['blood', 'burn', 'fire-risk', 'violence', 'sexual', 'uncertain'],
+  'gemini-review-v2': ['blood', 'burn', 'fire-risk', 'violence', 'sexual', 'offensive-language', 'hate', 'dangerous', 'uncertain'],
+};
 export function validCloudReview(result, mediaId, duration) {
-  return Boolean(result?.version === CLOUD_REVIEW_VERSION && result.provider === 'gemini' &&
+  const categories = categoriesByVersion[result?.version];
+  return Boolean(categories && result.provider === 'gemini' &&
     typeof result.model === 'string' && result.model.length > 0 && result.model.length < 100 && result.mediaId === mediaId &&
     Number.isFinite(duration) && duration > 0 && result.duration === duration && result.advisoryOnly === true &&
     result.analysis === 'video-and-audio' && Number.isFinite(Date.parse(result.checkedAt)) &&
