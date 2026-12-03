@@ -13,6 +13,9 @@ export default function VideoScreeningPanel({ video, running, progress, onScan, 
     'fire-risk': t('يد أو جسم قريب بشكل خطر من اللهب', 'Hand or body dangerously close to flames'),
     violence: t('عنف أو اعتداء محتمل', 'Possible violence or assault'),
     sexual: t('محتوى جنسي صريح محتمل', 'Possible explicit sexual content'),
+    'offensive-language': t('ألفاظ مسيئة أو شتائم مكتوبة أو منطوقة', 'Offensive or abusive words, written or spoken'),
+    hate: t('خطاب كراهية أو تمييز أو تحرش', 'Hate speech, discrimination or harassment'),
+    dangerous: t('محتوى خطر: سلاح أو مخدرات أو إيذاء النفس', 'Dangerous content: weapons, drugs or self-harm'),
   };
   return <section className="video-screening-panel" aria-label={t('فحص محتوى الفيديو', 'Video content screening')}>
     <div className="video-screening-head"><div><h2>{t('فحص المحتوى بالذكاء الاصطناعي', 'AI content screening')}</h2><p id={hintId}>{hint}</p></div>{running ? <button type="button" className="button button-outline" onClick={onCancel}>{t('إلغاء الفحص', 'Cancel scan')}</button> : <button type="button" className="button button-outline" disabled={disabled || !video?.mediaId} aria-describedby={hintId} onClick={onScan}>{result ? t('إعادة فحص الفيديو', 'Rescan video') : t('فحص الفيديو الآن', 'Screen video now')}</button>}</div>
