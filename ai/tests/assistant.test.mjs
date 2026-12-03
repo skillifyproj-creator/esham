@@ -118,3 +118,17 @@ test('provider account errors distinguish insufficient API credit and invalid ke
   await assert.rejects(chatAnswer({message:'hello'},{apiKey:'secret',model:'deepseek-flash',provider:'deepseek',retriever:async()=>[],fetcher:async()=>new Response('',{status})}),new RegExp(code));
  }
 });
+
+test('busy Gemini chat models fall back to the next configured model', async () => {
+  const {chatAnswer,chatModels}=await import('../src/chat.mjs');
+  assert.deepEqual(chatModels('gemini-3.8-flash'),['gemini-3.8-flash','gemini-3.5-flash-lite']);
+  assert.deepEqual(chatModels('a',' b , a ,'),['a','b']);
+  const seen=[];
+  const ok={candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({inScope:true,answer:'ok',sourceIds:[],answerType:'general'})}]}}]};
+  const fetcher=async url=>{const name=url.split('/models/')[1].split(':')[0];seen.push(name);
+    return name==='busy'?new Response('{}',{status:503}):new Response(JSON.stringify(ok),{status:200});};
+  const result=await chatAnswer({message:'كيف أسجل؟',language:'ar'},{apiKey:'k',model:'busy',fallbackModels:'lite',retryDelay:0,fetcher,retriever:async()=>[]});
+  assert.equal(result.answer,'ok');assert.deepEqual(seen,['busy','lite']);
+  const down=async()=>new Response('{}',{status:503});
+  await assert.rejects(chatAnswer({message:'x',language:'ar'},{apiKey:'k',model:'busy',fallbackModels:'lite',retryDelay:0,fetcher:down,retriever:async()=>[]}),/assistant-provider/);
+});
