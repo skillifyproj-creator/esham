@@ -12,11 +12,15 @@ export function scopeRefusal(language,course){
     ?'أنا مساعد إسهام، وأجيب فقط عن أسئلة استخدام الموقع (الحساب، النقاط، الدورات، الشهادات…) وعن محتوى الدورة التي تدرسها. لا أجيب عن الأسئلة العامة الخارجية. لتسأل عن دورة، افتحني من داخل صفحة الدورة أو الدرس.'
     :'I am the Esham assistant. I only answer questions about using the website (account, points, courses, certificates…) and about the course you are studying. I do not answer general outside questions. To ask about a course, open me from inside the course or lesson page.';
 }
+// Configured model first, then fallbacks (comma separated); a lighter model keeps the assistant answering under load.
+export function chatModels(model,fallback){
+  return [...new Set([model,...String(fallback??'gemini-3.5-flash-lite').split(',').map(x=>x.trim())].filter(Boolean))];
+}
 function courseRecord(course){
   return {title:course.title,access:course.access,description:course.description,instructor:course.instructor,level:course.level,objectives:course.objectives,
     sections:course.sections.map(s=>({title:s.title,lessons:s.lessons.map(l=>({title:l.title,type:l.type,...(l.text?{text:l.text}:{})}))})),tasks:course.tasks};
 }
-export async function chatAnswer({message,language='ar',history=[],catalog=[],document,image,course},{apiKey,model,provider='google',signal,fetcher=fetch,retriever=retrieve,visionApiKey=process.env.GEMINI_API_KEY,visionModel=process.env.GEMINI_IMAGE_MODEL||'gemini-3.8-flash'}){
+export async function chatAnswer({message,language='ar',history=[],catalog=[],document,image,course},{apiKey,model,provider='google',signal,fetcher=fetch,retriever=retrieve,visionApiKey=process.env.GEMINI_API_KEY,visionModel=process.env.GEMINI_IMAGE_MODEL||'gemini-3.8-flash',fallbackModels=process.env.GEMINI_CHAT_FALLBACK_MODEL,retryDelay=1500}){
   if(image){provider='google';apiKey=visionApiKey;model=visionModel;}
   if(!apiKey)throw new ReviewError('assistant-key-missing',503);
   const query=[...history.slice(-2).map(x=>x.text),message].join(' ');
@@ -36,15 +40,24 @@ export async function chatAnswer({message,language='ar',history=[],catalog=[],do
     :`You are Esham's website assistant. ${shared} SCOPE: answer ONLY Esham platform questions, including recommending Esham courses from the reference records. You are NOT a general-purpose assistant: for general knowledge, explanations of topics, writing, translation, math, programming, news, or any question not about using the Esham website, set inScope=false and answer with an empty string. Questions about the content of a specific course are answered only when the assistant is opened from inside that course; if the user asks about course content here, set inScope=true and tell them to open the assistant from inside the course or lesson page. Mention clearly when recommending external Coursera resources; never say an external course is enrollable in Esham.`;
   const user=JSON.stringify({references:context,...(courseMode&&!course.unavailable?{course:courseRecord(course)}:{}),conversation:history.slice(-6),question:message,...(document?{attachedDocument:{name:document.name,text:document.text,truncated:document.truncated}}:{})});
   if(!['google','deepseek'].includes(provider))throw new ReviewError('assistant-configuration',503);
-  const response=await fetcher(provider==='deepseek'?'https://api.deepseek.com/chat/completions':`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+  // Busy or unavailable Gemini models (503/500/429/404) fall back to the next configured model.
+  const models=provider==='google'?chatModels(model,fallbackModels):[model];
+  let response;
+  // Two passes over the models; the second after a short pause, since provider load spikes are brief.
+  for(const name of [...models,...models]){
+    if(response&&name===models[0])await new Promise(resolve=>setTimeout(resolve,retryDelay));
+    if(signal?.aborted)break;
+    response=await fetcher(provider==='deepseek'?'https://api.deepseek.com/chat/completions':`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(name)}:generateContent`,{
     method:'POST',signal,
     headers:provider==='deepseek'?{'Content-Type':'application/json',Authorization:`Bearer ${apiKey}`}:{'Content-Type':'application/json','x-goog-api-key':apiKey},
     body:JSON.stringify(provider==='deepseek'?{
-      model,messages:[{role:'system',content:system},{role:'user',content:user}],response_format:{type:'json_object'},thinking:{type:'disabled'},temperature:0.2,max_tokens:4096,stream:false,
+      model:name,messages:[{role:'system',content:system},{role:'user',content:user}],response_format:{type:'json_object'},thinking:{type:'disabled'},temperature:0.2,max_tokens:4096,stream:false,
     }:{
       systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[...(image?[{inlineData:{mimeType:image.mimeType,data:image.data}}]:[]),{text:user}]}],
-      generationConfig:{temperature:0.2,maxOutputTokens:4096,responseMimeType:'application/json',responseSchema:schema,...(model.startsWith('gemini-3')?{thinkingConfig:{thinkingLevel:model.startsWith('gemini-3.5-flash-lite')?'MINIMAL':'LOW'}}:{})},
+      generationConfig:{temperature:0.2,maxOutputTokens:4096,responseMimeType:'application/json',responseSchema:schema,...(name.startsWith('gemini-3')?{thinkingConfig:{thinkingLevel:name.startsWith('gemini-3.5-flash-lite')?'MINIMAL':'LOW'}}:{})},
     })});
+    if(response.ok||![404,429,500,503].includes(response.status))break;
+  }
   if(!response.ok)throw new ReviewError(response.status===429?'assistant-rate-limit':response.status===402?'assistant-provider-balance':response.status===401?'assistant-provider-key':'assistant-provider',response.status===429?429:502);
   const body=await response.json();
   let content;

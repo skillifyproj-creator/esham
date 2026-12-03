@@ -353,7 +353,7 @@ test('course task cap prevents adding a fourth task', () => {
 });
 test('verified warnings reject duplicates and archive without deleting history', () => {
  let state=safety.emptyCourseSafety();
- const incident={id:'one',verified:true,reason:'Confirmed violation',correction:'Replace video',deadline:'2026-12-01'};
+ const incident={id:'one',verified:true,reason:'Confirmed violation',correction:'Replace video',deadline:new Date(Date.now()+30*864e5).toISOString().slice(0,10)};
  assert.throws(()=>safety.issueCourseWarning(state,{...incident,verified:false}));
  state=safety.issueCourseWarning(state,incident);
  assert.throws(()=>safety.issueCourseWarning(state,incident));

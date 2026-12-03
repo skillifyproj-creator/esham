@@ -102,3 +102,16 @@ test('HTTP bridge handles valid video, invalid signature, preflight, oversize an
     assert.equal(result.status, 502); assert.equal((await result.json()).error, 'screening-service');
   });
 });
+
+test('busy or rate-limited video models fall back to the lighter model', async () => {
+  const {reviewVideo,reviewModels}=await import('../src/gemini.mjs');
+  assert.deepEqual(reviewModels('gemini-3.8-flash',undefined).slice(-1),['gemini-3.5-flash-lite']);
+  const seen=[];
+  const ok={candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({complete:true,verdict:'no-flags',findings:[]})}]}}]};
+  const fetcher=async url=>{const name=url.split('/models/')[1].split(':')[0];seen.push(name);
+    return name==='lite'?new Response(JSON.stringify(ok),{status:200}):new Response('{}',{status:name==='limited'?429:503});};
+  const result=await reviewVideo(Buffer.from('x'),{mimeType:'video/webm',duration:2,mediaId:'m'},{apiKey:'k',model:'busy',fallbackModels:['limited','lite'],fetcher,retryDelay:0});
+  assert.equal(result.status,'no-flags');assert.equal(result.model,'lite');
+  assert.deepEqual(seen,['busy','busy','limited','lite']);
+  await assert.rejects(reviewVideo(Buffer.from('x'),{mimeType:'video/webm',duration:2,mediaId:'m'},{apiKey:'k',model:'limited',fallbackModels:[],fetcher,retryDelay:0}),/screening-rate-limit/);
+});

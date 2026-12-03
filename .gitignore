@@ -102,3 +102,4 @@ ai/data/raw/
 # Backend publish output (contains private production settings).
 backend/publish/
 backend/esham-api.zip
+backend/esham-covers.zip

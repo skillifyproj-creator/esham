@@ -73,7 +73,7 @@ async function callModel(bytes, metadata, { apiKey, model, signal, fetcher }) {
   });
 }
 // Models tried in order: the configured one, then an optional fallback for retired/unknown model names.
-export function reviewModels(model, fallback = process.env.GEMINI_VIDEO_FALLBACK_MODEL ?? 'gemini-flash-latest') {
+export function reviewModels(model, fallback = process.env.GEMINI_VIDEO_FALLBACK_MODEL ?? 'gemini-flash-latest,gemini-3.5-flash-lite') {
   return [...new Set([model, ...String(fallback || '').split(',').map(x => x.trim())].filter(Boolean))];
 }
 export async function reviewVideo(bytes, metadata, { apiKey, model, signal, fetcher = fetch, fallbackModels, retryDelay = 1500 }) {
@@ -83,7 +83,8 @@ export async function reviewVideo(bytes, metadata, { apiKey, model, signal, fetc
   for (const name of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await callModel(bytes, metadata, { apiKey, model: name, signal, fetcher });
-      if (response.status === 429) throw new ReviewError('screening-rate-limit', 429);
+      // A busy model (rate limit) moves on to the next configured model; the last one reports the limit.
+      if (response.status === 429) { lastError = new ReviewError('screening-rate-limit', 429); break; }
       if (response.status === 401 || response.status === 403) throw new ReviewError('screening-key-invalid', 502);
       // Unknown or retired model name: try the next configured model.
       if (response.status === 404) { lastError = new ReviewError('screening-model', 502); break; }
