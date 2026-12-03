@@ -51,10 +51,13 @@ public enum AccountFailure
     UsernameAlreadyExists,
     Conflict,
     Unavailable,
+    EmailUnconfirmed,
+    InvalidVerificationCode,
 }
 
 public sealed record AccountResult(
     AccountProfile? Profile,
     AccountFailure Failure = AccountFailure.None,
     bool OnboardingRequired = false,
-    IReadOnlyList<string>? Errors = null);
+    IReadOnlyList<string>? Errors = null,
+    bool EmailVerificationRequired = false);

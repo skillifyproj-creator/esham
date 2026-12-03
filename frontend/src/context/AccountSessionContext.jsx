@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiBase } from '../services/accountApi';
 import { loadServerSession, reconcileCategoryProfile } from '../services/categorySelections';
+import { suggestUsername, validUsername } from '../services/usernameSuggestion';
 
 export const AccountSessionContext = createContext({ status: 'unconfigured', session: null, refresh: async () => null });
 const Context = AccountSessionContext;
@@ -20,6 +21,8 @@ export function onboardingDraft(session, previous = {}) {
   if (pendingPersona) draft.role = previous.pendingPersona;
   const result = reconcileCategoryProfile({ role: '', name: '', username: '', bio: '', customSkills: [], goal: null, ...draft });
   for (const field of ['role', 'name', 'username', 'bio']) if (typeof result[field] !== 'string') result[field] = '';
+  // The sign-up username is the email; offer a valid one the user can edit.
+  if (!validUsername(result.username)) result.username = suggestUsername(profile.email || result.username, result.name);
   if (!Array.isArray(result.customSkills)) result.customSkills = [];
   if (!Number.isInteger(result.goal) || result.goal < 0 || result.goal > 3) result.goal = null;
   return result;

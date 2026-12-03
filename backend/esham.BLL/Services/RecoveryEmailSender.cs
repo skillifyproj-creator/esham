@@ -22,6 +22,8 @@ public interface IRecoveryEmailSender
 {
     bool Configured { get; }
     Task SendPasswordResetAsync(string email, string? name, string token, CancellationToken ct = default);
+    Task SendVerificationCodeAsync(string email, string? name, string code, CancellationToken ct = default) =>
+        throw new NotSupportedException("Verification email is not supported by this sender.");
 }
 
 public sealed class SmtpRecoveryEmailSender(IOptions<EmailOptions> options) : IRecoveryEmailSender
@@ -56,10 +58,44 @@ public sealed class SmtpRecoveryEmailSender(IOptions<EmailOptions> options) : IR
         return (subject, html, text);
     }
 
-    public async Task SendPasswordResetAsync(string email, string? name, string token, CancellationToken ct = default)
+    public static (string Subject, string Html, string Text) ComposeVerification(string? name, string code)
+    {
+        var who = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(name) ? "" : " " + name.Trim());
+        var safeCode = WebUtility.HtmlEncode(code);
+        const string subject = "رمز تأكيد البريد الإلكتروني | Your Esham verification code";
+        var html = $"""
+            <div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;line-height:1.8;color:#2c151a">
+              <p>مرحبًا{who}،</p>
+              <p>لتأكيد بريدك الإلكتروني وتفعيل حسابك في إسهام، أدخل الرمز التالي. الرمز صالح لمدة 10 دقائق تقريبًا.</p>
+              <p style="font-size:28px;font-weight:bold;letter-spacing:8px;direction:ltr;text-align:center;background:#f6eef0;border-radius:8px;padding:12px">{safeCode}</p>
+              <p>إذا لم تنشئ حسابًا في إسهام، تجاهل هذه الرسالة.</p>
+            </div>
+            <hr>
+            <div dir="ltr" style="font-family:Arial,sans-serif;line-height:1.6;color:#2c151a">
+              <p>Enter this code to confirm your email and activate your Esham account: <strong>{safeCode}</strong>. It is valid for about 10 minutes.</p>
+              <p>If you didn't create an Esham account, you can ignore this email.</p>
+            </div>
+            """;
+        var text = $"رمز تأكيد البريد الإلكتروني في إسهام: {code}\n(صالح لمدة 10 دقائق تقريبًا)\n\nYour Esham verification code: {code}\n";
+        return (subject, html, text);
+    }
+
+    public Task SendPasswordResetAsync(string email, string? name, string token, CancellationToken ct = default)
     {
         if (!Configured) throw new InvalidOperationException("Email delivery is not configured.");
         var (subject, html, text) = Compose(name, ResetLink(O.FrontendBaseUrl!, token));
+        return SendAsync(email, subject, html, text, ct);
+    }
+
+    public Task SendVerificationCodeAsync(string email, string? name, string code, CancellationToken ct = default)
+    {
+        if (!Configured) throw new InvalidOperationException("Email delivery is not configured.");
+        var (subject, html, text) = ComposeVerification(name, code);
+        return SendAsync(email, subject, html, text, ct);
+    }
+
+    private async Task SendAsync(string email, string subject, string html, string text, CancellationToken ct)
+    {
         using var message = new MailMessage { From = new MailAddress(O.FromAddress!, O.FromName), Subject = subject, Body = text, IsBodyHtml = false };
         message.To.Add(new MailAddress(email));
         message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html, System.Text.Encoding.UTF8, "text/html"));

@@ -474,7 +474,8 @@ test('account requests use cookies and safely classify invalid responses, failur
  const base='/api';let request;
  const result=await accountApi.accountRequest('/auth/login',{email:'qa@example.test',password:'test-only'},{base,fetcher:async(url,options)=>{request={url,options};return {ok:true,status:200,json:async()=>({profile:{id:'qa'}})};}});
  assert.equal(result.profile.id,'qa');assert.equal(request.options.credentials,'include');assert.equal(request.url,'/api/auth/login');
- await assert.rejects(accountApi.accountRequest('/auth/login',{}, {base,fetcher:async()=>({ok:false,status:401})}),error=>error.code==='unauthorized');
+ await assert.rejects(accountApi.accountRequest('/auth/login',{}, {base,fetcher:async()=>({ok:false,status:401})}),error=>error.code==='invalid-credentials');
+ await assert.rejects(accountApi.accountRequest('/auth/session',undefined, {base,method:'GET',fetcher:async()=>({ok:false,status:401})}),error=>error.code==='unauthorized');
  await assert.rejects(accountApi.accountRequest('/auth/login',{}, {base,fetcher:async()=>({ok:true,status:200,json:async()=>{throw Error('invalid');}})}),error=>error.code==='response');
  await assert.rejects(accountApi.accountRequest('/auth/login',{}, {base,fetcher:async()=>{throw TypeError('network');}}),error=>error.code==='network');
  await assert.rejects(accountApi.accountRequest('/auth/login',{}, {base,timeout:5,fetcher:async(url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('aborted','AbortError'))))}),error=>error.code==='timeout');

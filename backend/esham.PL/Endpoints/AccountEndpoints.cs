@@ -22,6 +22,7 @@ public static class AccountEndpoints
             return Results.Created("/auth/session", new
             {
                 profile = new { id = result.Profile.Id },
+                verificationRequired = result.EmailVerificationRequired,
             });
         })
         .AllowAnonymous()
@@ -47,6 +48,35 @@ public static class AccountEndpoints
         .AddEndpointFilter<AdminMutationFilter>()
         .RequireRateLimiting("authentication")
         .WithName("LoginAccount");
+
+        endpoints.MapPost("/auth/verify-email", async (
+            VerifyEmailRequest request,
+            IAccountService accountService) =>
+        {
+            var result = await accountService.VerifyEmailAsync(request.Email, request.Code);
+            if (result.Failure != AccountFailure.None || result.Profile is null)
+            {
+                return ToError(result);
+            }
+
+            return Results.Ok(new AccountSessionResponse(ToResponse(result.Profile), result.OnboardingRequired));
+        })
+        .AllowAnonymous()
+        .AddEndpointFilter<AdminMutationFilter>()
+        .RequireRateLimiting("authentication")
+        .WithName("VerifyAccountEmail");
+
+        endpoints.MapPost("/auth/resend-verification", async (
+            ResendVerificationRequest request,
+            IAccountService accountService) =>
+        {
+            await accountService.ResendVerificationAsync(request.Email);
+            return Results.Accepted();
+        })
+        .AllowAnonymous()
+        .AddEndpointFilter<AdminMutationFilter>()
+        .RequireRateLimiting("account-security")
+        .WithName("ResendVerificationEmail");
 
         endpoints.MapPost("/auth/logout", async (IAccountService accountService) =>
         {
@@ -159,6 +189,14 @@ public static class AccountEndpoints
         AccountFailure.OnboardingRequired => Results.Problem(
             title: "Account onboarding must be completed before signing in.",
             statusCode: StatusCodes.Status409Conflict),
+        AccountFailure.EmailUnconfirmed => Results.Problem(
+            title: "Confirm your email with the code we sent before signing in.",
+            statusCode: StatusCodes.Status403Forbidden,
+            extensions: new Dictionary<string, object?> { ["code"] = "email_unconfirmed" }),
+        AccountFailure.InvalidVerificationCode => Results.Problem(
+            title: "The verification code is incorrect or has expired.",
+            statusCode: StatusCodes.Status400BadRequest,
+            extensions: new Dictionary<string, object?> { ["code"] = "invalid_verification_code" }),
         AccountFailure.Conflict => Results.Problem(
             title: result.Errors?.FirstOrDefault() ?? "Account data conflicts with its initialization records. No changes were made.",
             statusCode: StatusCodes.Status409Conflict),

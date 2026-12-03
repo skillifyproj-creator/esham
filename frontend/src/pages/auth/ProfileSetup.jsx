@@ -7,7 +7,8 @@ import { useCategoryCatalog } from '../../context/CategoryCatalogContext';
 import { categoryLabel } from '../../services/categorySelections';
 import '../../styles/onboarding-profile.css';
 
-export function validUsername(value) { return /^[a-zA-Z0-9_]{3,24}$/.test(value); }
+import { validUsername } from '../../services/usernameSuggestion';
+export { validUsername };
 export default function ProfileSetup({ draft, update, error, photo, setPhoto }) {
   const { language } = usePreferences();
   const { categories } = useCategoryCatalog();

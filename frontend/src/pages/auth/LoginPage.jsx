@@ -77,7 +77,7 @@ export default function LoginPage() {
     if (firstError || busy) return;
     setBusy(true); setRequestError('');
     try { await accountRequest('/auth/login', { email: values.email.trim(), password: values.password }); const session = await sessionState.refresh(); setValues({ email: '', password: '' }); navigate(accountDestination(session)); }
-    catch (error) { setRequestError(accountError(error, language)); } finally { setBusy(false); }
+    catch (error) { if (error?.code === 'email-unconfirmed') { navigate('/verify-email', { state: { email: values.email.trim(), fromLogin: true } }); return; } setRequestError(accountError(error, language)); } finally { setBusy(false); }
   }
 
   return (
@@ -181,7 +181,7 @@ export default function LoginPage() {
                         aria-pressed={visible}
                         onClick={() => setVisible((current) => !current)}
                       >
-                        <Icon name={visible ? "eye-off" : "eye"} size={20} />
+                        <Icon name={visible ? "eye" : "eye-off"} size={20} />
                       </button>
                     )}
                   </div>

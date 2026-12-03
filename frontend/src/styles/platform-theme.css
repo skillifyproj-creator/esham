@@ -111,9 +111,16 @@
   outline-offset: 3px;
 }
 
-/* Framed fields (password with eye button) show the focus ring on the frame only. */
-:root[data-platform-theme="enabled"]:not(:has(.esham-chatbot)) :is(.auth-page .auth-input-wrap, .account-password-input) input:focus-visible {
+/* Framed fields (an input inside a bordered box, e.g. password + eye button, @username, search):
+   no inner ring on the input; one outer ring on the box in the site's focus colour, light and dark.
+   :root:root raises specificity above the generic and dark-theme input rings. */
+:root:root[data-platform-theme="enabled"]:not(:has(.esham-chatbot)) :is(.auth-input-wrap, .account-password-input, .profile-setup-username, .interests-search-input, .instructor-course-search, .ca-search) input:is(:focus, :focus-visible) {
   outline: none !important;
+  box-shadow: none !important;
+}
+:root:root[data-platform-theme="enabled"]:not(:has(.esham-chatbot)) :is(.auth-input-wrap, .account-password-input, .profile-setup-username, .interests-search-input, .instructor-course-search, .ca-search):has(input:focus) {
+  outline: 2px solid var(--focus-ring) !important;
+  outline-offset: 3px;
 }
 
 :root[data-platform-theme="enabled"][data-theme="light"]:not(:has(.esham-chatbot)) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea,select,.button-outline,.sa-button:not(.primary),.ca-button.secondary,.admin-utility,.workspace-account-trigger) {

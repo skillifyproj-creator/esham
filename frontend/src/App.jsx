@@ -40,6 +40,7 @@ import LoginPage from "./pages/auth/LoginPage";
 import OnboardingPage from "./pages/auth/OnboardingPage";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+import VerifyEmailPage from "./pages/auth/VerifyEmailPage";
 
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -157,7 +158,7 @@ function RouteShell() {
   const isLearner = pathname.startsWith("/learner");
   const isAdmin = pathname.startsWith("/admin");
   const isCategoryAdmin = pathname.startsWith("/category-admin");
-  const isAuth = ["/signup", "/login", "/forgot-password", "/reset-password"].includes(pathname) || pathname.startsWith("/onboarding") || pathname.startsWith("/auth/google/");
+  const isAuth = ["/signup", "/login", "/forgot-password", "/reset-password", "/verify-email"].includes(pathname) || pathname.startsWith("/onboarding") || pathname.startsWith("/auth/google/");
   const assistantPath = isLearner
     ? "/learner/assistant"
     : isInstructor
@@ -227,6 +228,7 @@ function RouteShell() {
         <Route path="/auth/google/complete" element={<GoogleAuthComplete />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
 
         {/* =================================
             Learner Pages

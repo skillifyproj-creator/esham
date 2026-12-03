@@ -105,3 +105,7 @@
   .onboarding-page .onboarding-role-grid { gap: 16px; }
   .onboarding-page .onboarding-stepper { margin-block-end: 16px; }
 }
+
+/* Step bar: the coloured line shows progress; labels sit centred under it, no number or check circle. */
+.onboarding-page .onboarding-stepper button { width: 100%; justify-content: center; text-align: center; line-height: 1.35; }
+.onboarding-page .onboarding-step-label { display: block; }

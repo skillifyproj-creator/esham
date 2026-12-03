@@ -21,17 +21,71 @@ public sealed class AccountService : IAccountService
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly AppDbContext _db;
     private readonly INotificationWriter _notifications;
+    private readonly IRecoveryEmailSender? _email;
+
+    // Email verification is enforced only when real email delivery (SMTP) is configured.
+    internal const string VerificationPurpose = "EmailVerification";
+    private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> LastCodeSent = new();
 
     public AccountService(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         AppDbContext db,
-        INotificationWriter notifications)
+        INotificationWriter notifications,
+        IRecoveryEmailSender? email = null)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _db = db;
         _notifications = notifications;
+        _email = email;
+    }
+
+    private bool VerificationRequired => _email?.Configured == true;
+
+    private async Task SendVerificationCodeAsync(ApplicationUser user, bool force = false)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!force && LastCodeSent.TryGetValue(user.Id, out var last) && now - last < ResendCooldown) return;
+        LastCodeSent[user.Id] = now;
+        var code = await _userManager.GenerateUserTokenAsync(user, TokenOptions.DefaultEmailProvider, VerificationPurpose);
+        try { await _email!.SendVerificationCodeAsync(user.Email!, user.Name, code); }
+        // The account stays unconfirmed; the user can ask for the code again.
+        catch (Exception error) when (error is not OperationCanceledException) { LastCodeSent.TryRemove(user.Id, out _); }
+    }
+
+    public async Task<AccountResult> VerifyEmailAsync(string? email, string? code)
+    {
+        email = email?.Trim(); code = code?.Trim();
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 || code is null || code.Length != 6 || !code.All(char.IsAsciiDigit))
+            return new AccountResult(null, AccountFailure.InvalidVerificationCode);
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null || user.EmailConfirmed) return new AccountResult(null, AccountFailure.InvalidVerificationCode);
+        if (await _userManager.IsLockedOutAsync(user)) return new AccountResult(null, AccountFailure.LockedOut);
+        if (!await _userManager.VerifyUserTokenAsync(user, TokenOptions.DefaultEmailProvider, VerificationPurpose, code))
+        {
+            // Wrong codes count toward the normal Identity lockout, so codes cannot be guessed.
+            await _userManager.AccessFailedAsync(user);
+            return new AccountResult(null, await _userManager.IsLockedOutAsync(user) ? AccountFailure.LockedOut : AccountFailure.InvalidVerificationCode);
+        }
+        user.EmailConfirmed = true;
+        var updated = await _userManager.UpdateAsync(user);
+        if (!updated.Succeeded) return new AccountResult(null, AccountFailure.Conflict);
+        await _userManager.ResetAccessFailedCountAsync(user);
+        await _userManager.UpdateSecurityStampAsync(user);
+        LastCodeSent.TryRemove(user.Id, out _);
+        await _signInManager.SignInAsync(user, isPersistent: false);
+        return new AccountResult(await ToProfileAsync(user), OnboardingRequired: await IsOnboardingRequiredAsync(user));
+    }
+
+    public async Task ResendVerificationAsync(string? email)
+    {
+        email = email?.Trim();
+        if (!VerificationRequired || string.IsNullOrWhiteSpace(email) || email.Length > 256) return;
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null || user.EmailConfirmed || await _userManager.IsLockedOutAsync(user)) return;
+        await SendVerificationCodeAsync(user);
     }
 
     public async Task<AccountResult> RegisterAsync(RegisterAccountCommand command)
@@ -53,12 +107,9 @@ public sealed class AccountService : IAccountService
             errors.Add("A valid email address is required.");
         }
 
-        if (string.IsNullOrEmpty(password)
-            || password.Length < 8
-            || !password.Any(char.IsLetter)
-            || !password.Any(char.IsDigit))
+        if (!PasswordPolicy.IsStrong(password))
         {
-            errors.Add("Password must contain at least 8 characters, a letter, and a number.");
+            errors.Add(PasswordPolicy.Description);
         }
 
         if (errors.Count > 0)
@@ -91,6 +142,13 @@ public sealed class AccountService : IAccountService
                 null,
                 AccountFailure.Validation,
                 Errors: identityErrors.Select(error => error.Description).ToArray());
+        }
+
+        if (VerificationRequired)
+        {
+            // No session until the email is confirmed with the code.
+            await SendVerificationCodeAsync(user, force: true);
+            return new AccountResult(await ToProfileAsync(user), OnboardingRequired: true, EmailVerificationRequired: true);
         }
 
         await _signInManager.SignInAsync(user, isPersistent: false);
@@ -128,6 +186,12 @@ public sealed class AccountService : IAccountService
         if (!signInResult.Succeeded)
         {
             return new AccountResult(null, AccountFailure.InvalidCredentials);
+        }
+
+        if (VerificationRequired && !user.EmailConfirmed)
+        {
+            await SendVerificationCodeAsync(user);
+            return new AccountResult(null, AccountFailure.EmailUnconfirmed);
         }
 
         var onboardingRequired = await IsOnboardingRequiredAsync(user);

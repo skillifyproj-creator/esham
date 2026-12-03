@@ -4,6 +4,10 @@ public sealed record RegisterAccountRequest(string? Name, string? Email, string?
 
 public sealed record LoginAccountRequest(string? Email, string? Password);
 
+public sealed record VerifyEmailRequest(string? Email, string? Code);
+
+public sealed record ResendVerificationRequest(string? Email);
+
 public sealed record UpdateRoleRequest(string? Role);
 
 public sealed record UpdateProfileRequest(
