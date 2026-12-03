@@ -77,7 +77,15 @@ export function hintFor(element) {
 const controls = 'button, a.button, [role="button"], summary, label';
 
 function apply(root) {
+  // A wrapper's data-hover-hint explains the control inside it, replacing a title that only
+  // repeats the label (e.g. the drawing library's own menu items).
+  for (const wrapper of root.querySelectorAll('[data-hover-hint]')) {
+    const hint = wrapper.dataset.hoverHint;
+    const target = wrapper.querySelector(controls) || wrapper;
+    if (hint && target.title !== hint) target.title = hint;
+  }
   for (const element of root.querySelectorAll(controls)) {
+    if (element.closest('[data-hover-hint]')) continue;
     if (element.closest('.excalidraw')) continue; // The drawing library titles its own tools.
     const auto = element.dataset.hintAuto === 'true';
     if (element.hasAttribute('title') && !auto) continue;
