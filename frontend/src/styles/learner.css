@@ -607,6 +607,11 @@
   margin-top: auto;
 }
 
+/* Stacked card actions (e.g. "Continue learning" and "Enrollment details") keep breathing room. */
+.enrolled-course-button + .enrolled-course-button {
+  margin-top: 10px;
+}
+
 .learner-courses-empty {
   text-align: center;
   padding-block: 45px;
