@@ -359,7 +359,10 @@ public sealed class AccountService : IAccountService
                     _db.Wallets.Add(new Wallet { UserId = user.Id, Balance = 20 });
                     _db.PointTransactions.Add(new PointTransaction
                     {
-                        UserId = user.Id, Amount = 20, TransactionType = "welcome", OperationKey = key,
+                        UserId = user.Id,
+                        Amount = 20,
+                        TransactionType = "welcome",
+                        OperationKey = key,
                     });
                     await _notifications.StageAsync(new(NotificationWriter.WelcomeId(user.Id), user.Id, "account.welcome",
                         "مرحبًا بك في إسهام", "Welcome to Esham",
@@ -410,7 +413,10 @@ public sealed class AccountService : IAccountService
 
     private static string[] PersonaRoles(string role) => role switch
     {
-        "learner" => ["Learner"], "instructor" => ["Instructor"], "both" => ["Learner", "Instructor"], _ => [],
+        "learner" => ["Learner"],
+        "instructor" => ["Instructor"],
+        "both" => ["Learner", "Instructor"],
+        _ => [],
     };
 
     private static bool IsPersonaRole(string role) =>

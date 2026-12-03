@@ -18,7 +18,8 @@ using static esham.Tests.AccountFinalizationTests;
 namespace esham.Tests;
 public sealed class LearnerLearningApiTests
 {
-    [Fact] public async Task Protected_http_media_range_head_origin_account_and_completion_contracts()
+    [Fact]
+    public async Task Protected_http_media_range_head_origin_account_and_completion_contracts()
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider; var f = await LearnerLearningTests.Setup(s, "both");
         var builder = WebApplication.CreateBuilder(); builder.WebHost.UseUrls("http://127.0.0.1:0"); builder.Logging.ClearProviders();

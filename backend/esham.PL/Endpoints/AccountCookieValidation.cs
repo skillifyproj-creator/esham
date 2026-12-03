@@ -10,8 +10,8 @@ public static class AccountCookieValidation
     public static void Configure(CookieAuthenticationOptions options)
     {
         // Fixed ticket lifetime: a delayed passive response must not extend/reissue an old login.
-        options.SlidingExpiration=false;
-        options.Events.OnValidatePrincipal=ValidateAsync;
+        options.SlidingExpiration = false;
+        options.Events.OnValidatePrincipal = ValidateAsync;
     }
     public static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
@@ -20,7 +20,7 @@ public static class AccountCookieValidation
         await SecurityStampValidator.ValidatePrincipalAsync(context);
         // Keep refreshed claims in this request and validate again next request. Only explicit
         // sign-in/profile actions may issue a new ticket; stale GETs cannot restore old cookies.
-        context.ShouldRenew=false;
+        context.ShouldRenew = false;
         if (context.Principal?.Identity?.IsAuthenticated != true) return;
         var manager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
         var user = await manager.GetUserAsync(context.Principal);

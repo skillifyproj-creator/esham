@@ -10,7 +10,8 @@ namespace esham.Tests;
 
 public sealed class CurriculumServiceTests
 {
-    [Fact] public async Task Default_section_is_persisted_once_and_existing_sections_are_preserved()
+    [Fact]
+    public async Task Default_section_is_persisted_once_and_existing_sections_are_preserved()
     {
         await using var db = Context(); var d = await Seed(db);
         db.Lessons.Remove(d.Lesson); db.CourseSections.Remove(d.Section); await db.SaveChangesAsync();
@@ -37,7 +38,9 @@ public sealed class CurriculumServiceTests
         db.AddRange(course, draft, section, lesson); await db.SaveChangesAsync();
         return (course, draft, section, lesson);
     }
-    [Theory] [InlineData(false, "teacher")] [InlineData(true, "stranger")]
+    [Theory]
+    [InlineData(false, "teacher")]
+    [InlineData(true, "stranger")]
     public async Task Every_operation_requires_owner_instructor(bool instructor, string user)
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db); var actor = new CourseActor(user, instructor, true);
@@ -50,8 +53,13 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.Forbidden, (await s.DeleteLessonAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, actor)).Failure);
         Assert.Equal(ServiceFailure.Forbidden, (await s.ReorderAsync(d.Course.Id, null, actor, new([d.Section.Id]))).Failure);
     }
-    [Theory] [InlineData("pending")] [InlineData("approved")] [InlineData("rejected")] [InlineData("changes_requested")]
-    [InlineData("published-pointer")] [InlineData("no-draft")]
+    [Theory]
+    [InlineData("pending")]
+    [InlineData("approved")]
+    [InlineData("rejected")]
+    [InlineData("changes_requested")]
+    [InlineData("published-pointer")]
+    [InlineData("no-draft")]
     public async Task Noneditable_versions_reject_reads_and_writes(string state)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -67,7 +75,9 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.Conflict, (await s.DeleteSectionAsync(d.Course.Id, d.Section.Id, Owner)).Failure);
         Assert.Equal(ServiceFailure.Conflict, (await s.ReorderAsync(d.Course.Id, d.Section.Id, Owner, new([d.Lesson.Id]))).Failure);
     }
-    [Theory] [InlineData(true)] [InlineData(false)]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task Historical_and_other_course_sections_cannot_be_accessed(bool historical)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -84,7 +94,10 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.Validation, (await s.ReorderAsync(d.Course.Id, null, Owner, new([foreign.Id]))).Failure);
         Assert.Equal("Historical", (await db.CourseSections.AsNoTracking().SingleAsync(x => x.Id == foreign.Id)).TitleEn);
     }
-    [Theory] [InlineData(null, null, 0)] [InlineData(" ", " ", 0)] [InlineData(null, "Valid", -1)]
+    [Theory]
+    [InlineData(null, null, 0)]
+    [InlineData(" ", " ", 0)]
+    [InlineData(null, "Valid", -1)]
     public async Task Titles_and_order_are_validated(string? ar, string? en, int order)
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db);
@@ -92,7 +105,8 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.Validation, (await s.SaveLessonAsync(d.Course.Id, d.Section.Id, null, Owner, new(ar, en, order))).Failure);
         Assert.Equal(ServiceFailure.Validation, (await s.SaveSectionAsync(d.Course.Id, null, Owner, new(null, new string('x', 201), 0))).Failure);
     }
-    [Fact] public async Task Lesson_metadata_and_media_are_validated()
+    [Fact]
+    public async Task Lesson_metadata_and_media_are_validated()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db);
         var request = new LessonRequest(null, "Valid", 0);
@@ -101,7 +115,8 @@ public sealed class CurriculumServiceTests
             request with { DescriptionEn = new string('x', 10001) } })
             Assert.Equal(ServiceFailure.Validation, (await s.SaveLessonAsync(d.Course.Id, d.Section.Id, null, Owner, invalid)).Failure);
     }
-    [Fact] public async Task Switching_content_type_preserves_text_objectives_and_owned_video_association()
+    [Fact]
+    public async Task Switching_content_type_preserves_text_objectives_and_owned_video_association()
     {
         await using var db = Context(); var d = await Seed(db);
         var asset = new MediaAsset { OwnerUserId = Owner.UserId, MediaType = "video", MimeType = "video/mp4" };
@@ -117,13 +132,15 @@ public sealed class CurriculumServiceTests
         Assert.Equal("article", saved.ContentType); Assert.Equal(asset.Id, saved.PrimaryVideoMediaAssetId);
         Assert.Equal("Persisted article content", saved.DescriptionEn); Assert.Equal("Objective", Assert.Single(saved.Objectives).En);
     }
-    [Fact] public async Task Approved_timestamp_cannot_be_bypassed_with_a_draft_status()
+    [Fact]
+    public async Task Approved_timestamp_cannot_be_bypassed_with_a_draft_status()
     {
         await using var db = Context(); var d = await Seed(db);
         d.Draft.ApprovedAt = DateTimeOffset.UtcNow; await db.SaveChangesAsync();
         Assert.Equal(ServiceFailure.Conflict, (await new CurriculumService(db).SaveSectionAsync(d.Course.Id, d.Section.Id, Owner, new(null, "Changed", 0))).Failure);
     }
-    [Fact] public async Task Lessons_cannot_be_updated_or_deleted_through_another_section_of_the_same_draft()
+    [Fact]
+    public async Task Lessons_cannot_be_updated_or_deleted_through_another_section_of_the_same_draft()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db);
         var second = (await s.SaveSectionAsync(d.Course.Id, null, Owner, new(null, "Second", 1))).Value!;
@@ -131,7 +148,8 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.NotFound, (await s.DeleteLessonAsync(d.Course.Id, second.Id, d.Lesson.Id, Owner)).Failure);
         Assert.Equal("Lesson", (await db.Lessons.AsNoTracking().SingleAsync()).TitleEn);
     }
-    [Fact] public async Task Create_update_reorder_and_reload_preserve_localized_metadata()
+    [Fact]
+    public async Task Create_update_reorder_and_reload_preserve_localized_metadata()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db);
         var second = (await s.SaveSectionAsync(d.Course.Id, null, Owner, new("قسم", "Second", 1))).Value!;
@@ -146,7 +164,8 @@ public sealed class CurriculumServiceTests
         Assert.Equal(lesson.Id, sections[1].Lessons[0].Id); Assert.Equal("درس", sections[1].Lessons[0].TitleAr);
         Assert.Equal(new[] { 0, 1 }, sections.Select(x => x.SortOrder));
     }
-    [Fact] public async Task Reorder_rejects_missing_duplicate_and_foreign_ids_atomically()
+    [Fact]
+    public async Task Reorder_rejects_missing_duplicate_and_foreign_ids_atomically()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db);
         var second = (await s.SaveSectionAsync(d.Course.Id, null, Owner, new(null, "Second", 1))).Value!;
@@ -155,7 +174,10 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.Validation, (await s.ReorderAsync(d.Course.Id, d.Section.Id, Owner, new([Guid.NewGuid()]))).Failure);
         Assert.Equal(1, (await db.CourseSections.AsNoTracking().SingleAsync(x => x.Id == second.Id)).SortOrder);
     }
-    [Theory] [InlineData("attachment")] [InlineData("progress")] [InlineData("report")]
+    [Theory]
+    [InlineData("attachment")]
+    [InlineData("progress")]
+    [InlineData("report")]
     public async Task Delete_protects_lesson_dependencies(string dependency)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -166,7 +188,8 @@ public sealed class CurriculumServiceTests
         Assert.Equal(ServiceFailure.Conflict, (await s.DeleteLessonAsync(d.Course.Id, d.Section.Id, d.Lesson.Id, Owner)).Failure);
         Assert.Single(await db.Lessons.ToListAsync());
     }
-    [Fact] public async Task Delete_requires_empty_section_and_never_deletes_tasks_or_media()
+    [Fact]
+    public async Task Delete_requires_empty_section_and_never_deletes_tasks_or_media()
     {
         await using var db = Context(); var d = await Seed(db); var s = new CurriculumService(db);
         Assert.Equal(ServiceFailure.Conflict, (await s.DeleteSectionAsync(d.Course.Id, d.Section.Id, Owner)).Failure);

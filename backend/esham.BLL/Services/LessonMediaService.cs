@@ -102,23 +102,45 @@ public sealed class LessonMediaService(AppDbContext db, IMediaStorage storage) :
                 return Fail<LessonMediaResponse>(ServiceFailure.Conflict, "Upload identity belongs to different content or lesson. Choose the video again.");
             if (asset == null)
             {
-                asset = new MediaAsset { Id = request.UploadId, OwnerUserId = actor.UserId, StorageKey = stored.Key,
-                    OriginalFileName = request.FileName, MimeType = stored.ContentType, SizeBytes = stored.SizeBytes,
-                    ContentHash = stored.ContentHash, DurationSeconds = request.DurationSeconds, MediaType = "video",
-                    SourceMediaAssetId = request.SourceMediaAssetId };
+                asset = new MediaAsset
+                {
+                    Id = request.UploadId,
+                    OwnerUserId = actor.UserId,
+                    StorageKey = stored.Key,
+                    OriginalFileName = request.FileName,
+                    MimeType = stored.ContentType,
+                    SizeBytes = stored.SizeBytes,
+                    ContentHash = stored.ContentHash,
+                    DurationSeconds = request.DurationSeconds,
+                    MediaType = "video",
+                    SourceMediaAssetId = request.SourceMediaAssetId
+                };
                 db.MediaAssets.Add(asset);
                 // This is a pending record, never an approval copied from the browser.
-                db.ScreeningResults.Add(new ScreeningResult { MediaAssetId = asset.Id, ContentHash = asset.ContentHash,
-                    ModelName = "pending-server-review", ModelVersion = "none", PolicyVersion = "draft-media-v1",
-                    Status = "pending", IsTrustedServerResult = false });
+                db.ScreeningResults.Add(new ScreeningResult
+                {
+                    MediaAssetId = asset.Id,
+                    ContentHash = asset.ContentHash,
+                    ModelName = "pending-server-review",
+                    ModelVersion = "none",
+                    PolicyVersion = "draft-media-v1",
+                    Status = "pending",
+                    IsTrustedServerResult = false
+                });
             }
             var attachment = lesson.Attachments.SingleOrDefault(x => x.MediaAssetId == asset.Id);
             if (attachment == null)
             {
                 db.LessonAttachments.RemoveRange(videos);
-                attachment = new LessonAttachment { Id = attachmentId, LessonId = lesson.Id, MediaAssetId = asset.Id,
-                    MediaAsset = asset, DisplayName = asset.OriginalFileName,
-                    SortOrder = lesson.Attachments.Select(x => x.SortOrder + 1).DefaultIfEmpty(0).Max() };
+                attachment = new LessonAttachment
+                {
+                    Id = attachmentId,
+                    LessonId = lesson.Id,
+                    MediaAssetId = asset.Id,
+                    MediaAsset = asset,
+                    DisplayName = asset.OriginalFileName,
+                    SortOrder = lesson.Attachments.Select(x => x.SortOrder + 1).DefaultIfEmpty(0).Max()
+                };
                 lesson.Attachments.Add(attachment);
                 db.LessonAttachments.Add(attachment);
             }

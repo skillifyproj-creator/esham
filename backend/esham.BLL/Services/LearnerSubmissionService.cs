@@ -19,8 +19,13 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
     private static ServiceResult<T> Fail<T>(ServiceFailure failure, string? message, string? code = null) => ServiceResult<T>.Fail(failure, message ?? "Submission unavailable.", code);
     private IQueryable<TaskSubmission> Attempts => db.TaskSubmissions.Include(x => x.Attachments).ThenInclude(x => x.MediaAsset)
         .Include(x => x.Reviews).Include(x => x.CourseTask).ThenInclude(x => x.Attachments).ThenInclude(x => x.MediaAsset);
-    private static string Token(TaskSubmission s) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
-        s.Id, s.EnrollmentId, s.CourseTaskId, s.AnswerText, s.WorkUrl,
+    private static string Token(TaskSubmission s) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        s.Id,
+        s.EnrollmentId,
+        s.CourseTaskId,
+        s.AnswerText,
+        s.WorkUrl,
         Files = s.Attachments.OrderBy(x => x.Id).Select(x => new { x.Id, x.MediaAssetId, x.MediaAsset.ContentHash }).ToArray()
     })));
     private static bool Editable(TaskSubmission s) => s.Status == "inProgress" && s.SubmittedAt == null && s.Reviews.Count == 0;
@@ -34,13 +39,13 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
             $"/me/enrollments/{enrollmentId}/tasks/{t.Id}/attachments/{x.Id}/content")).ToList() : []);
     private SubmissionDetail Map(TaskSubmission s, LearningAccess a) => new(a.Enrollment.LearnerUserId, s.EnrollmentId, s.Id, s.CourseTaskId,
         s.CourseTask.CourseVersionId, s.AttemptNumber, s.IsOptionalAtCreation, s.Status, s.AnswerText, s.WorkUrl, s.CreatedAt, s.SubmittedAt, Token(s),
-        Editable(s) && s.CourseTask.CourseVersionId == a.Version.Id, MapTask(s.CourseTask, s.EnrollmentId, approved:EarnedTask(s,a), optional:s.IsOptionalAtCreation==true, resources:s.CourseTask.CourseVersionId==a.Version.Id),
+        Editable(s) && s.CourseTask.CourseVersionId == a.Version.Id, MapTask(s.CourseTask, s.EnrollmentId, approved: EarnedTask(s, a), optional: s.IsOptionalAtCreation == true, resources: s.CourseTask.CourseVersionId == a.Version.Id),
         s.Attachments.OrderBy(x => x.Id).Select(x => new TaskFile(x.Id, x.MediaAsset.OriginalFileName, x.MediaAsset.SizeBytes,
             $"/me/enrollments/{s.EnrollmentId}/submissions/{s.Id}/attachments/{x.Id}/content")).ToList(),
         s.Reviews.OrderBy(x => x.ReviewedAt).ThenBy(x => x.Id).Select(x => new AttemptReview(x.Id, x.Decision, x.Feedback, x.ReviewedAt)).ToList());
-    private bool EarnedTask(TaskSubmission s,LearningAccess a) => db.TaskSubmissions.AsNoTracking().Any(x=>x.EnrollmentId==s.EnrollmentId
-        && x.CourseTask.LogicalTaskId==s.CourseTask.LogicalTaskId && x.CourseTask.CourseVersion.CourseId==a.Enrollment.CourseId
-        && x.CourseTask.CourseVersion.ReviewStatus=="approved" && (x.Status=="approved"||x.Reviews.Any(r=>r.Decision=="approved")));
+    private bool EarnedTask(TaskSubmission s, LearningAccess a) => db.TaskSubmissions.AsNoTracking().Any(x => x.EnrollmentId == s.EnrollmentId
+        && x.CourseTask.LogicalTaskId == s.CourseTask.LogicalTaskId && x.CourseTask.CourseVersion.CourseId == a.Enrollment.CourseId
+        && x.CourseTask.CourseVersion.ReviewStatus == "approved" && (x.Status == "approved" || x.Reviews.Any(r => r.Decision == "approved")));
     private async Task<TaskSubmission?> Owned(Guid id, LearningAccess a, CancellationToken ct) => await Attempts.SingleOrDefaultAsync(x => x.Id == id
         && x.EnrollmentId == a.Enrollment.Id && x.CourseTask.CourseVersion.CourseId == a.Enrollment.CourseId && x.CourseTask.CourseVersion.ReviewStatus == "approved"
         && (x.CourseTask.CourseVersionId == a.Enrollment.CourseVersionId || db.EnrollmentVersionAccess.Any(v => v.EnrollmentId == a.Enrollment.Id && v.CourseId == a.Enrollment.CourseId && v.CourseVersionId == x.CourseTask.CourseVersionId)), ct);
@@ -52,7 +57,8 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
         if (projection.Value is not { } v) return Fail<LearnerTaskPage>(projection.Failure, projection.Message, projection.Code);
         if (v.AvailableCourseVersionId != a.Version.Id) return Fail<LearnerTaskPage>(ServiceFailure.Conflict, "Publication changed.", "publication_changed");
         var tasks = await db.CourseTasks.AsNoTracking().Include(x => x.Attachments).ThenInclude(x => x.MediaAsset).Where(x => x.CourseVersionId == a.Version.Id).OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToListAsync(ct);
-        return ServiceResult<LearnerTaskPage>.Ok(new(a.Enrollment.LearnerUserId, enrollmentId, a.Version.Id, await gate.IsEnabledAsync(ct), tasks.Select(t => {
+        return ServiceResult<LearnerTaskPage>.Ok(new(a.Enrollment.LearnerUserId, enrollmentId, a.Version.Id, await gate.IsEnabledAsync(ct), tasks.Select(t =>
+        {
             var state = v.Tasks.Single(x => x.TaskId == t.Id); return MapTask(t, enrollmentId, state.IsApproved, state.IsOptional);
         }).ToList()));
     }
@@ -87,12 +93,15 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
         var first = await access.ResolveAsync(actor, enrollmentId, ct: ct);
         if (first.Value is not { } initial) return Fail<SubmissionDetail>(first.Failure, first.Message, first.Code);
         if (!await gate.IsEnabledAsync(ct)) return Fail<SubmissionDetail>(ServiceFailure.Forbidden, "Submission mutations disabled.", "submission_disabled");
-        try {
-            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () => {
+        try
+        {
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
                 db.ChangeTracker.Clear(); await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                if (db.Database.IsSqlServer()) {
-                    var lockedCourse=await db.Courses.FromSqlInterpolated($"SELECT * FROM [Courses] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={initial.Enrollment.CourseId}").SingleAsync(ct);
-                    foreach(var uid in new[]{initial.Enrollment.LearnerUserId,lockedCourse.OwnerUserId}.Distinct().OrderBy(x=>x,StringComparer.Ordinal))
+                if (db.Database.IsSqlServer())
+                {
+                    var lockedCourse = await db.Courses.FromSqlInterpolated($"SELECT * FROM [Courses] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={initial.Enrollment.CourseId}").SingleAsync(ct);
+                    foreach (var uid in new[] { initial.Enrollment.LearnerUserId, lockedCourse.OwnerUserId }.Distinct().OrderBy(x => x, StringComparer.Ordinal))
                         await db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={uid}").SingleAsync(ct);
                     await db.Enrollments.FromSqlInterpolated($"SELECT * FROM [Enrollments] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={enrollmentId}").SingleAsync(ct);
                 }
@@ -102,15 +111,17 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
                 if (result.Failure != ServiceFailure.None) return result;
                 await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return result;
             });
-        } finally { db.ChangeTracker.Clear(); }
+        }
+        finally { db.ChangeTracker.Clear(); }
     }
     public Task<ServiceResult<SubmissionDetail>> CreateAsync(ClaimsPrincipal actor, Guid enrollmentId, Guid taskId, CreateAttempt request, CancellationToken ct = default)
-        => Transaction(actor, enrollmentId, async a => {
+        => Transaction(actor, enrollmentId, async a =>
+        {
             if (request.RequestId == Guid.Empty) return Fail<SubmissionDetail>(ServiceFailure.Validation, "A request GUID is required.");
             var id = Identity("draft", a.Enrollment.LearnerUserId, request.RequestId);
             // Reserve the existing primary-key range before checking an absent request ID.
             // Serializable S-S lookups followed by INSERT otherwise form conversion deadlocks.
-            if(db.Database.IsSqlServer())await db.TaskSubmissions.FromSqlInterpolated($"SELECT * FROM [TaskSubmissions] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={id}").AsNoTracking().ToListAsync(ct);
+            if (db.Database.IsSqlServer()) await db.TaskSubmissions.FromSqlInterpolated($"SELECT * FROM [TaskSubmissions] WITH (UPDLOCK,HOLDLOCK) WHERE [Id]={id}").AsNoTracking().ToListAsync(ct);
             var existing = await Attempts.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (existing != null) return existing.EnrollmentId == enrollmentId && existing.CourseTaskId == taskId && existing.CourseTask.CourseVersionId == request.ExpectedCourseVersionId
                 ? ServiceResult<SubmissionDetail>.Ok(Map(existing, a)) : Fail<SubmissionDetail>(ServiceFailure.Conflict, "Request identity already belongs to another task.", "request_conflict");
@@ -123,8 +134,15 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
             if (state.Value is not { } v) return Fail<SubmissionDetail>(state.Failure, state.Message, state.Code);
             var next = (await db.TaskSubmissions.Where(x => x.EnrollmentId == enrollmentId && x.CourseTaskId == taskId).MaxAsync(x => (int?)x.AttemptNumber, ct) ?? 0);
             if (next == int.MaxValue) return Fail<SubmissionDetail>(ServiceFailure.Conflict, "Attempt limit reached.");
-            var s = new TaskSubmission { Id = id, EnrollmentId = enrollmentId, CourseTaskId = taskId, CourseTask = t, AttemptNumber = next + 1,
-                IsOptionalAtCreation = v.IsCourseCompleted || v.Tasks.Single(x => x.TaskId == taskId).IsApproved };
+            var s = new TaskSubmission
+            {
+                Id = id,
+                EnrollmentId = enrollmentId,
+                CourseTaskId = taskId,
+                CourseTask = t,
+                AttemptNumber = next + 1,
+                IsOptionalAtCreation = v.IsCourseCompleted || v.Tasks.Single(x => x.TaskId == taskId).IsApproved
+            };
             db.TaskSubmissions.Add(s); return ServiceResult<SubmissionDetail>.Ok(Map(s, a));
         }, ct);
     private ServiceResult<SubmissionDetail>? Preconditions(TaskSubmission s, LearningAccess a, Guid version, string? token)
@@ -134,7 +152,8 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
         return token == Token(s) ? null : new(Map(s, a), ServiceFailure.Conflict, "Draft changed. Reload the canonical state.", "draft_conflict");
     }
     public Task<ServiceResult<SubmissionDetail>> SaveAsync(ClaimsPrincipal actor, Guid enrollmentId, Guid submissionId, SaveDraft request, CancellationToken ct = default)
-        => Transaction(actor, enrollmentId, async a => {
+        => Transaction(actor, enrollmentId, async a =>
+        {
             var s = await Owned(submissionId, a, ct); if (s == null) return Fail<SubmissionDetail>(ServiceFailure.NotFound, "Submission not found.");
             var fail = Preconditions(s, a, request.ExpectedTaskVersionId, request.ExpectedDraftToken); if (fail != null) return fail;
             var answer = request.AnswerText?.Trim(); var url = request.WorkUrl?.Trim();
@@ -142,13 +161,14 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
             s.AnswerText = answer; s.WorkUrl = url; return ServiceResult<SubmissionDetail>.Ok(Map(s, a));
         }, ct);
     public Task<ServiceResult<SubmissionDetail>> SubmitAsync(ClaimsPrincipal actor, Guid enrollmentId, Guid submissionId, FinalizeAttempt request, CancellationToken ct = default)
-        => Transaction(actor, enrollmentId, async a => {
+        => Transaction(actor, enrollmentId, async a =>
+        {
             var s = await Owned(submissionId, a, ct); if (s == null) return Fail<SubmissionDetail>(ServiceFailure.NotFound, "Submission not found.");
             // Reconcile a committed finalization before present-day publication checks.
             if (s.SubmittedAt != null) return request.ExpectedTaskVersionId == s.CourseTask.CourseVersionId && request.ExpectedDraftToken == Token(s)
                 ? ServiceResult<SubmissionDetail>.Ok(Map(s, a)) : Fail<SubmissionDetail>(ServiceFailure.Conflict, "Finalization identity conflicts.", "submission_locked");
             var fail = Preconditions(s, a, request.ExpectedTaskVersionId, request.ExpectedDraftToken); if (fail != null) return fail;
-            if(s.AnswerText?.Length>5000||s.WorkUrl?.Length>2000||!ValidUrl(s.WorkUrl))return Fail<SubmissionDetail>(ServiceFailure.Validation,"Invalid answer or work URL.","invalid_work");
+            if (s.AnswerText?.Length > 5000 || s.WorkUrl?.Length > 2000 || !ValidUrl(s.WorkUrl)) return Fail<SubmissionDetail>(ServiceFailure.Validation, "Invalid answer or work URL.", "invalid_work");
             if (string.IsNullOrWhiteSpace(s.AnswerText) && string.IsNullOrWhiteSpace(s.WorkUrl) && s.Attachments.Count == 0)
                 return Fail<SubmissionDetail>(ServiceFailure.Validation, "Provide an answer, work URL or attachment.", "empty_submission");
             // Requirements are free text, not a machine-readable mandated file-format schema.
@@ -166,34 +186,49 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
         PreparedSubmissionFile prepared;
         try { prepared = await files.PrepareAsync(request.Content, request.FileName, request.ContentType, ct); }
         catch (InvalidDataException) { return Fail<SubmissionDetail>(ServiceFailure.Validation, "Unsupported, malformed or oversized attachment.", "invalid_attachment"); }
-        try {
-            var result = await Transaction(actor, enrollmentId, async a => {
+        try
+        {
+            var result = await Transaction(actor, enrollmentId, async a =>
+            {
                 var s = await Owned(submissionId, a, ct); if (s == null) return Fail<SubmissionDetail>(ServiceFailure.NotFound, "Submission not found.");
                 var assetId = Identity("upload", a.Enrollment.LearnerUserId, request.UploadId);
                 var prior = await db.MediaAssets.SingleOrDefaultAsync(x => x.Id == assetId, ct);
-                if (prior != null) {
+                if (prior != null)
+                {
                     var link = s.Attachments.SingleOrDefault(x => x.MediaAssetId == assetId);
                     return link != null && prior.ContentHash == prepared.Hash && prior.SizeBytes == prepared.Size && prior.MimeType == prepared.ContentType && prior.OriginalFileName == prepared.Name
                         ? ServiceResult<SubmissionDetail>.Ok(Map(s, a)) : Fail<SubmissionDetail>(ServiceFailure.Conflict, "Upload identity differs or was detached.", "upload_conflict");
                 }
                 var fail = Preconditions(s, a, request.ExpectedTaskVersionId, request.ExpectedDraftToken); if (fail != null) return fail;
                 if (s.Attachments.Count >= 5) return Fail<SubmissionDetail>(ServiceFailure.Conflict, "Maximum five attachments.", "attachment_limit");
-                var asset = new MediaAsset { Id = assetId, OwnerUserId = a.Enrollment.LearnerUserId, StorageKey = prepared.Key,
-                    ContentHash = prepared.Hash, SizeBytes = prepared.Size, MimeType = prepared.ContentType, OriginalFileName = prepared.Name, MediaType = "attachment" };
+                var asset = new MediaAsset
+                {
+                    Id = assetId,
+                    OwnerUserId = a.Enrollment.LearnerUserId,
+                    StorageKey = prepared.Key,
+                    ContentHash = prepared.Hash,
+                    SizeBytes = prepared.Size,
+                    MimeType = prepared.ContentType,
+                    OriginalFileName = prepared.Name,
+                    MediaType = "attachment"
+                };
                 var linkNew = new SubmissionAttachment { Id = assetId, TaskSubmissionId = s.Id, MediaAssetId = assetId, MediaAsset = asset };
                 db.MediaAssets.Add(asset); db.SubmissionAttachments.Add(linkNew);
-                if(!s.Attachments.Contains(linkNew))s.Attachments.Add(linkNew);
+                if (!s.Attachments.Contains(linkNew)) s.Attachments.Add(linkNew);
                 return ServiceResult<SubmissionDetail>.Ok(Map(s, a));
             }, ct);
             return result;
-        } finally {
+        }
+        finally
+        {
             // Even exceptions/ambiguous commits require persisted-reference reconciliation.
             // Failure leaves the operational journal for conservative later reconciliation.
             try { await files.ReconcileAsync(prepared.Key, CancellationToken.None); } catch { /* Retain journal and file; never guess rollback. */ }
         }
     }
     public Task<ServiceResult<SubmissionDetail>> RemoveAsync(ClaimsPrincipal actor, Guid enrollmentId, Guid submissionId, Guid attachmentId, AttachmentMutation request, CancellationToken ct = default)
-        => Transaction(actor, enrollmentId, async a => {
+        => Transaction(actor, enrollmentId, async a =>
+        {
             var s = await Owned(submissionId, a, ct); if (s == null) return Fail<SubmissionDetail>(ServiceFailure.NotFound, "Submission not found.");
             var fail = Preconditions(s, a, request.ExpectedTaskVersionId, request.ExpectedDraftToken); if (fail != null) return fail;
             var attachment = s.Attachments.SingleOrDefault(x => x.Id == attachmentId);
@@ -214,8 +249,9 @@ public sealed class LearnerSubmissionService(AppDbContext db, LearnerLearningAcc
         return stream == null ? Fail<LearningMedia>(ServiceFailure.NotFound, "Attachment file unavailable.", "media_missing")
             : ServiceResult<LearningMedia>.Ok(new(stream, "application/octet-stream", SafeFileName(asset.OriginalFileName)));
     }
-    public static string SafeFileName(string name) {
-        var result = new string(name.Where(c => !char.IsControl(c) && c is not ('/' or '\\' or '"' or ':' )).Take(200).ToArray());
+    public static string SafeFileName(string name)
+    {
+        var result = new string(name.Where(c => !char.IsControl(c) && c is not ('/' or '\\' or '"' or ':')).Take(200).ToArray());
         return string.IsNullOrWhiteSpace(result) ? "attachment" : result;
     }
 }

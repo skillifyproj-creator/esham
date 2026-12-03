@@ -22,7 +22,8 @@ namespace esham.Tests;
 
 public sealed class EnrollmentApiTests
 {
-    [Fact] public async Task Http_auth_origin_account_binding_gate_and_replay_contracts_are_enforced()
+    [Fact]
+    public async Task Http_auth_origin_account_binding_gate_and_replay_contracts_are_enforced()
     {
         using var fixture = Services(); using var scope = fixture.CreateScope(); var s = scope.ServiceProvider;
         var d = await EnrollmentTests.Setup(s); var gate = new MemoryGate(s.GetRequiredService<AppDbContext>());

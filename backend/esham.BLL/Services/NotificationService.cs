@@ -41,21 +41,21 @@ public sealed class NotificationService(AppDbContext db, UserManager<Application
             .Select(x => new { x.Id, x.CourseVersion.CourseId }).ToDictionaryAsync(x => x.Id, x => x.CourseId, ct);
         items = items.Select(x => targets.TryGetValue(x.Id, out var courseId)
             ? x with { TargetUrl = x.NotificationType == "course.published" ? $"/courses/{courseId:D}" : $"/instructor/courses/{courseId:D}/review" } : x).ToList();
-        var submittedIds=items.Where(x=>x.NotificationType=="task.submitted").Select(x=>x.Id).ToArray();
-        var submitted=await db.TaskSubmissions.AsNoTracking().Where(x=>submittedIds.Contains(x.Id)&&x.SubmittedAt!=null&&x.Enrollment.Course.OwnerUserId==user.Id).Select(x=>x.Id).ToListAsync(ct);
-        var assessedIds=items.Where(x=>x.NotificationType=="task.assessed").Select(x=>x.Id).ToArray();
-        var assessed=await db.TaskSubmissionReviews.AsNoTracking().Where(x=>assessedIds.Contains(x.Id)&&x.TaskSubmission.Enrollment.LearnerUserId==user.Id)
-            .Select(x=>new{x.Id,x.TaskSubmission.EnrollmentId,x.TaskSubmissionId}).ToDictionaryAsync(x=>x.Id,ct);
-        items=items.Select(x=>submitted.Contains(x.Id)?x with {TargetUrl="/instructor/submissions"}:assessed.TryGetValue(x.Id,out var review)?x with {TargetUrl=$"/learner/enrollments/{review.EnrollmentId:D}/submissions/{review.TaskSubmissionId:D}"}:x).ToList();
-        var certificateIds=items.Where(x=>x.NotificationType=="certificate.issued").Select(x=>x.Id).ToArray();
-        var certificates=await db.Certificates.AsNoTracking().Where(x=>certificateIds.Contains(x.Id)&&x.Enrollment.LearnerUserId==user.Id).Select(x=>x.Id).ToListAsync(ct);
-        items=items.Select(x=>certificates.Contains(x.Id)?x with {TargetUrl=$"/learner/certificates/record/{x.Id:D}"}:x).ToList();
-        var reviewNoticeIds=items.Where(x=>x.NotificationType is "review.created" or "review.replied").Select(x=>x.Id).ToArray();
-        var reviewTargets=await db.AdminActivityLogs.AsNoTracking().Where(x=>reviewNoticeIds.Contains(x.Id)&&x.TargetType=="LearnerReview"&&x.CourseId!=null)
-            .Select(x=>new{x.Id,x.ActorUserId,Owner=x.Course!.OwnerUserId}).ToListAsync(ct);
-        items=items.Select(x=>x.NotificationType=="announcement.published"?x with{TargetUrl="/announcements"}:
-            x.NotificationType=="review.created"&&reviewTargets.Any(t=>t.Id==x.Id&&t.Owner==user.Id)?x with{TargetUrl="/instructor/feedback"}:
-            x.NotificationType=="review.replied"?x with{TargetUrl="/learner/reviews"}:x).ToList();
+        var submittedIds = items.Where(x => x.NotificationType == "task.submitted").Select(x => x.Id).ToArray();
+        var submitted = await db.TaskSubmissions.AsNoTracking().Where(x => submittedIds.Contains(x.Id) && x.SubmittedAt != null && x.Enrollment.Course.OwnerUserId == user.Id).Select(x => x.Id).ToListAsync(ct);
+        var assessedIds = items.Where(x => x.NotificationType == "task.assessed").Select(x => x.Id).ToArray();
+        var assessed = await db.TaskSubmissionReviews.AsNoTracking().Where(x => assessedIds.Contains(x.Id) && x.TaskSubmission.Enrollment.LearnerUserId == user.Id)
+            .Select(x => new { x.Id, x.TaskSubmission.EnrollmentId, x.TaskSubmissionId }).ToDictionaryAsync(x => x.Id, ct);
+        items = items.Select(x => submitted.Contains(x.Id) ? x with { TargetUrl = "/instructor/submissions" } : assessed.TryGetValue(x.Id, out var review) ? x with { TargetUrl = $"/learner/enrollments/{review.EnrollmentId:D}/submissions/{review.TaskSubmissionId:D}" } : x).ToList();
+        var certificateIds = items.Where(x => x.NotificationType == "certificate.issued").Select(x => x.Id).ToArray();
+        var certificates = await db.Certificates.AsNoTracking().Where(x => certificateIds.Contains(x.Id) && x.Enrollment.LearnerUserId == user.Id).Select(x => x.Id).ToListAsync(ct);
+        items = items.Select(x => certificates.Contains(x.Id) ? x with { TargetUrl = $"/learner/certificates/record/{x.Id:D}" } : x).ToList();
+        var reviewNoticeIds = items.Where(x => x.NotificationType is "review.created" or "review.replied").Select(x => x.Id).ToArray();
+        var reviewTargets = await db.AdminActivityLogs.AsNoTracking().Where(x => reviewNoticeIds.Contains(x.Id) && x.TargetType == "LearnerReview" && x.CourseId != null)
+            .Select(x => new { x.Id, x.ActorUserId, Owner = x.Course!.OwnerUserId }).ToListAsync(ct);
+        items = items.Select(x => x.NotificationType == "announcement.published" ? x with { TargetUrl = "/announcements" } :
+            x.NotificationType == "review.created" && reviewTargets.Any(t => t.Id == x.Id && t.Owner == user.Id) ? x with { TargetUrl = "/instructor/feedback" } :
+            x.NotificationType == "review.replied" ? x with { TargetUrl = "/learner/reviews" } : x).ToList();
         return ServiceResult<NotificationPage>.Ok(new(user.Id, items, query.Page, query.PageSize, total));
     }
 

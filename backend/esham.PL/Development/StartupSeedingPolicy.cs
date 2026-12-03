@@ -22,8 +22,11 @@ public static class StartupSeedingPolicy
 
     public static async Task VerifyIdentityAsync(AppDbContext db)
     {
-        var gate = new CompletionMutationGate(db, Options.Create(new CourseCompletionOptions {
-            Enabled = true, ApprovedIsolatedDatabase = CompletionMutationGate.Catalog }));
+        var gate = new CompletionMutationGate(db, Options.Create(new CourseCompletionOptions
+        {
+            Enabled = true,
+            ApprovedIsolatedDatabase = CompletionMutationGate.Catalog
+        }));
         if (!await gate.IsEnabledAsync()) throw new InvalidOperationException("Startup seeding refused: isolated database identity verification failed.");
     }
 }

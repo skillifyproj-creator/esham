@@ -34,9 +34,18 @@ public static class DemoCourseSeeder
                 if (await users.FindByEmailAsync(OwnerEmail) != null || await users.FindByNameAsync("esham_catalog_demo") != null)
                     throw new InvalidOperationException("The reserved demo owner identity is already in use. No real account was modified.");
                 if (!await roles.RoleExistsAsync("Instructor")) throw new InvalidOperationException("Provision the Instructor role before demo initialization.");
-                owner = new ApplicationUser { Id = OwnerId, UserName = "esham_catalog_demo", Email = OwnerEmail,
-                    Name = "مدرّب الكتالوج التجريبي", NameEn = "Esham Demo Instructor", Role = "instructor",
-                    Goal = 0, LockoutEnabled = true, LockoutEnd = DateTimeOffset.MaxValue };
+                owner = new ApplicationUser
+                {
+                    Id = OwnerId,
+                    UserName = "esham_catalog_demo",
+                    Email = OwnerEmail,
+                    Name = "مدرّب الكتالوج التجريبي",
+                    NameEn = "Esham Demo Instructor",
+                    Role = "instructor",
+                    Goal = 0,
+                    LockoutEnabled = true,
+                    LockoutEnd = DateTimeOffset.MaxValue
+                };
                 Require(await users.CreateAsync(owner)); // No password: this is not an interactive login account.
                 Require(await users.AddToRoleAsync(owner, "Instructor"));
             }
@@ -54,22 +63,53 @@ public static class DemoCourseSeeder
                 var now = DateTimeOffset.UtcNow; var title = Titles[i];
                 var course = new Course { Id = courseId, OwnerUserId = OwnerId, EnrollmentPaused = true, CreatedAt = now, UpdatedAt = now };
                 db.Courses.Add(course); await db.SaveChangesAsync(ct);
-                var version = new CourseVersion { Id = versionId, CourseId = courseId, CategoryId = categories[i / 2 + 1],
-                    VersionNumber = 1, TitleAr = $"[تجريبي] {title.Ar}", TitleEn = $"[Demo] {title.En}",
+                var version = new CourseVersion
+                {
+                    Id = versionId,
+                    CourseId = courseId,
+                    CategoryId = categories[i / 2 + 1],
+                    VersionNumber = 1,
+                    TitleAr = $"[تجريبي] {title.Ar}",
+                    TitleEn = $"[Demo] {title.En}",
                     DescriptionAr = $"دورة تجريبية تعليمية: {title.Ar}. محتوى نموذجي لاستكشاف منصة إسهام، وليست عرضًا تدريبيًا حقيقيًا.",
                     DescriptionEn = $"A demonstration course covering {title.En}. Sample learning content for exploring Esham; not a real training offering.",
-                    Language = "ar", Level = "beginner", ReviewStatus = CourseReviewStatuses.Approved,
+                    Language = "ar",
+                    Level = "beginner",
+                    ReviewStatus = CourseReviewStatuses.Approved,
                     Objectives = [new("تطبيق المفاهيم الأساسية في مثال عملي.", "Apply the basic concepts in a practical example.")],
-                    CreatedAt = now, UpdatedAt = now, SubmittedAt = now, ApprovedAt = now };
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                    SubmittedAt = now,
+                    ApprovedAt = now
+                };
                 db.CourseVersions.Add(version); await db.SaveChangesAsync(ct);
                 var section = new CourseSection { Id = Id(5, i), CourseVersionId = versionId, TitleAr = "البداية", TitleEn = "Getting started" };
                 db.CourseSections.Add(section);
-                db.Lessons.Add(new Lesson { Id = Id(6, i), CourseSectionId = section.Id, TitleAr = "مقدمة تطبيقية", TitleEn = "Practical introduction",
-                    ContentType = "article", DescriptionAr = version.DescriptionAr, DescriptionEn = version.DescriptionEn, DurationSeconds = 600,
-                    Objectives = version.Objectives.ToList() });
-                db.CourseTasks.Add(new CourseTask { Id = Id(7, i), CourseVersionId = versionId, DisplaySectionId = section.Id,
-                    TitleAr = "تطبيق عملي تجريبي", TitleEn = "Demo practical exercise", DescriptionAr = "طبّق المفاهيم في مثال بسيط.", DescriptionEn = "Apply the concepts to a simple example.",
-                    Instructions = new("حضّر المثال واشرح خطواتك.", "Prepare an example and explain your steps."), Requirements = [new("وضوح المثال", "A clear example")], IsReady = true });
+                db.Lessons.Add(new Lesson
+                {
+                    Id = Id(6, i),
+                    CourseSectionId = section.Id,
+                    TitleAr = "مقدمة تطبيقية",
+                    TitleEn = "Practical introduction",
+                    ContentType = "article",
+                    DescriptionAr = version.DescriptionAr,
+                    DescriptionEn = version.DescriptionEn,
+                    DurationSeconds = 600,
+                    Objectives = version.Objectives.ToList()
+                });
+                db.CourseTasks.Add(new CourseTask
+                {
+                    Id = Id(7, i),
+                    CourseVersionId = versionId,
+                    DisplaySectionId = section.Id,
+                    TitleAr = "تطبيق عملي تجريبي",
+                    TitleEn = "Demo practical exercise",
+                    DescriptionAr = "طبّق المفاهيم في مثال بسيط.",
+                    DescriptionEn = "Apply the concepts to a simple example.",
+                    Instructions = new("حضّر المثال واشرح خطواتك.", "Prepare an example and explain your steps."),
+                    Requirements = [new("وضوح المثال", "A clear example")],
+                    IsReady = true
+                });
                 course.PublishedVersionId = versionId;
                 await db.SaveChangesAsync(ct);
             }

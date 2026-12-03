@@ -51,8 +51,12 @@ public sealed class AdminUserTests
     {
         await DevelopmentIdentityRoles.SeedAsync(services.GetRequiredService<RoleManager<IdentityRole>>());
         var manager = services.GetRequiredService<UserManager<ApplicationUser>>();
-        var user = new ApplicationUser { UserName = name + "_" + Guid.NewGuid().ToString("N")[..8],
-            Email = name + "_" + Guid.NewGuid().ToString("N")[..8] + "@example.test", Name = name };
+        var user = new ApplicationUser
+        {
+            UserName = name + "_" + Guid.NewGuid().ToString("N")[..8],
+            Email = name + "_" + Guid.NewGuid().ToString("N")[..8] + "@example.test",
+            Name = name
+        };
         Assert.True((await manager.CreateAsync(user, Password)).Succeeded);
         if (roles.Length > 0) Assert.True((await manager.AddToRolesAsync(user, roles)).Succeeded);
         return user.Id;
@@ -100,8 +104,11 @@ public sealed class AdminUserTests
     }
 
     [Theory]
-    [InlineData(0, 20, null, null)] [InlineData(1, 101, null, null)]
-    [InlineData(int.MaxValue, 100, null, null)] [InlineData(1, 20, "Combined", null)] [InlineData(1, 20, null, "inactive")]
+    [InlineData(0, 20, null, null)]
+    [InlineData(1, 101, null, null)]
+    [InlineData(int.MaxValue, 100, null, null)]
+    [InlineData(1, 20, "Combined", null)]
+    [InlineData(1, 20, null, "inactive")]
     public async Task Invalid_directory_parameters_are_rejected(int page, int size, string? role, string? status)
     {
         using var provider = AdminServices(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
@@ -160,7 +167,9 @@ public sealed class AdminUserTests
     }
 
     [Theory]
-    [InlineData("Combined")] [InlineData("learner")] [InlineData("Unknown")]
+    [InlineData("Combined")]
+    [InlineData("learner")]
+    [InlineData("Unknown")]
     public async Task Unknown_roles_and_unsupported_category_scope_changes_are_rejected(string invalid)
     {
         using var provider = AdminServices(); using var scope = provider.CreateScope(); var s = scope.ServiceProvider;
@@ -250,7 +259,8 @@ public sealed class AdminUserTests
     }
 
     [Theory]
-    [InlineData(false)] [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Old_cookies_are_rejected_on_the_next_request_after_roles_or_lockout_change(bool lockout)
     {
         using var provider = AdminServices(); string actor, target, cookie;

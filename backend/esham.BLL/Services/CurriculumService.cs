@@ -35,8 +35,10 @@ public sealed class CurriculumService(AppDbContext db) : ICurriculumService
                     ? db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id]={actor.UserId}")
                     : db.Users).SingleOrDefaultAsync(x => x.Id == actor.UserId, ct);
                 if (user is null || user.LockoutEnabled && user.LockoutEnd > DateTimeOffset.UtcNow
-                    || !await (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
-                               where membership.UserId == actor.UserId && role.NormalizedName == "INSTRUCTOR" select membership).AnyAsync(ct))
+                    || !await (from membership in db.UserRoles
+                               join role in db.Roles on membership.RoleId equals role.Id
+                               where membership.UserId == actor.UserId && role.NormalizedName == "INSTRUCTOR"
+                               select membership).AnyAsync(ct))
                     return Fail<T>(ServiceFailure.Forbidden, "Current Instructor membership and an unlocked account are required.");
             }
             var draft = await db.CourseVersions.SingleOrDefaultAsync(x => x.Id == course.DraftVersionId, ct);
@@ -113,8 +115,14 @@ public sealed class CurriculumService(AppDbContext db) : ICurriculumService
                 .Where(x => x.CourseVersionId == draft.Id).OrderBy(x => x.SortOrder).ThenBy(x => x.Id).ToListAsync(ct);
             if (sections.Count == 0)
             {
-                var section = new CourseSection { Id = createdId, CourseVersionId = draft.Id,
-                    TitleAr = "قسم جديد", TitleEn = "New Section", SortOrder = 0 };
+                var section = new CourseSection
+                {
+                    Id = createdId,
+                    CourseVersionId = draft.Id,
+                    TitleAr = "قسم جديد",
+                    TitleEn = "New Section",
+                    SortOrder = 0
+                };
                 db.CourseSections.Add(section);
                 sections.Add(section);
             }

@@ -56,9 +56,9 @@ public sealed class CategoryService(AppDbContext db) : ICategoryService
             db.ChangeTracker.Clear();
             // Serialize tree edits so concurrent valid-looking reparent operations cannot introduce a cycle.
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await CreationMutationAuthorization.SerializeAsync(db,CreationMutationAuthorization.Categories,ct);
-            if(!await CreationMutationAuthorization.CurrentAsync(db,actor,"GENERALADMIN",ct))
-                return ServiceResult<CategoryResponseDto>.Fail(ServiceFailure.Forbidden,"Current GeneralAdmin membership and an unlocked account are required.");
+            await CreationMutationAuthorization.SerializeAsync(db, CreationMutationAuthorization.Categories, ct);
+            if (!await CreationMutationAuthorization.CurrentAsync(db, actor, "GENERALADMIN", ct))
+                return ServiceResult<CategoryResponseDto>.Fail(ServiceFailure.Forbidden, "Current GeneralAdmin membership and an unlocked account are required.");
             var category = await db.Categories.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (!create && category is null) return ServiceResult<CategoryResponseDto>.Fail(ServiceFailure.NotFound, "Category not found.");
             // Idempotent result when a creation commit succeeded but its acknowledgement was lost.
@@ -92,9 +92,9 @@ public sealed class CategoryService(AppDbContext db) : ICategoryService
         {
             db.ChangeTracker.Clear();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            await CreationMutationAuthorization.SerializeAsync(db,CreationMutationAuthorization.Categories,ct);
-            if(!await CreationMutationAuthorization.CurrentAsync(db,actor,"GENERALADMIN",ct))
-                return ServiceResult<CategoryResponseDto>.Fail(ServiceFailure.Forbidden,"Current GeneralAdmin membership and an unlocked account are required.");
+            await CreationMutationAuthorization.SerializeAsync(db, CreationMutationAuthorization.Categories, ct);
+            if (!await CreationMutationAuthorization.CurrentAsync(db, actor, "GENERALADMIN", ct))
+                return ServiceResult<CategoryResponseDto>.Fail(ServiceFailure.Forbidden, "Current GeneralAdmin membership and an unlocked account are required.");
             var category = await db.Categories.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (category is null) return ServiceResult<CategoryResponseDto>.Fail(ServiceFailure.NotFound, "Category not found.");
             category.IsActive = isActive; category.UpdatedAt = DateTimeOffset.UtcNow;

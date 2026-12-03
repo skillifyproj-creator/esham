@@ -8,7 +8,10 @@ public static class AccountRoles
         var set = roles.ToHashSet(StringComparer.OrdinalIgnoreCase);
         return (set.Contains("Learner"), set.Contains("Instructor")) switch
         {
-            (true, true) => "both", (true, false) => "learner", (false, true) => "instructor", _ => null,
+            (true, true) => "both",
+            (true, false) => "learner",
+            (false, true) => "instructor",
+            _ => null,
         };
     }
 }

@@ -40,7 +40,8 @@ public sealed class CourseCoverServiceTests
     private static CoverUploadRequest Request() => new(Guid.NewGuid(), "cover.png", "image/png");
     private static MemoryStream Bytes(byte value = 1) => new([value, 2, 3, 4]);
 
-    [Fact] public async Task Upload_sets_current_version_cover_and_reloads_real_bytes_without_changing_metadata()
+    [Fact]
+    public async Task Upload_sets_current_version_cover_and_reloads_real_bytes_without_changing_metadata()
     {
         await using var db = Context(); var d = await Seed(db); var store = new Store(); var service = new CourseCoverService(db, store);
         Assert.Null((await service.GetAsync(d.Course.Id, Owner)).Value);
@@ -60,7 +61,10 @@ public sealed class CourseCoverServiceTests
         Assert.Equal(replacement.MediaAssetId, (await service.GetAsync(d.Course.Id, Owner)).Value!.MediaAssetId);
         Assert.Equal(ServiceFailure.NotFound, (await service.OpenAsync(d.Course.Id, uploaded.MediaAssetId, Owner)).Failure);
     }
-    [Theory] [InlineData(false, "owner")] [InlineData(true, "other")] [InlineData(false, "")]
+    [Theory]
+    [InlineData(false, "owner")]
+    [InlineData(true, "other")]
+    [InlineData(false, "")]
     public async Task Ownership_and_role_are_checked_before_file_storage(bool instructor, string user)
     {
         await using var db = Context(); var d = await Seed(db); var store = new Store(); var service = new CourseCoverService(db, store);
@@ -70,7 +74,12 @@ public sealed class CourseCoverServiceTests
         Assert.Equal(ServiceFailure.Forbidden, (await service.OpenAsync(d.Course.Id, Guid.NewGuid(), actor)).Failure);
         Assert.Empty(store.Files);
     }
-    [Theory] [InlineData("approved")] [InlineData("pending")] [InlineData("published-pointer")] [InlineData("no-draft")] [InlineData("approved-at")]
+    [Theory]
+    [InlineData("approved")]
+    [InlineData("pending")]
+    [InlineData("published-pointer")]
+    [InlineData("no-draft")]
+    [InlineData("approved-at")]
     public async Task Noneditable_versions_reject_cover_changes(string state)
     {
         await using var db = Context(); var d = await Seed(db);
@@ -81,7 +90,8 @@ public sealed class CourseCoverServiceTests
         await db.SaveChangesAsync(); var store = new Store(); var service = new CourseCoverService(db, store);
         Assert.Equal(ServiceFailure.Conflict, (await service.UploadAsync(d.Course.Id, Owner, Request(), Bytes())).Failure); Assert.Empty(store.Files);
     }
-    [Fact] public async Task Invalid_metadata_oversize_and_foreign_upload_identity_are_rejected()
+    [Fact]
+    public async Task Invalid_metadata_oversize_and_foreign_upload_identity_are_rejected()
     {
         await using var db = Context(); var d = await Seed(db); var other = await Seed(db); var store = new Store(); var service = new CourseCoverService(db, store);
         var request = Request();
@@ -94,10 +104,12 @@ public sealed class CourseCoverServiceTests
         Assert.Equal(ServiceFailure.NotFound, (await service.OpenAsync(other.Course.Id, saved.MediaAssetId, Owner)).Failure);
         Assert.Single(await db.MediaAssets.ToListAsync()); Assert.Single(store.Files);
     }
-    [Fact] public async Task Changing_current_draft_during_streaming_cannot_attach_to_a_different_version()
+    [Fact]
+    public async Task Changing_current_draft_during_streaming_cannot_attach_to_a_different_version()
     {
         await using var db = Context(); var d = await Seed(db); var store = new Store();
-        store.BeforeSave = async () => {
+        store.BeforeSave = async () =>
+        {
             var version = new CourseVersion { CourseId = d.Course.Id, VersionNumber = 2 };
             db.CourseVersions.Add(version); var course = await db.Courses.SingleAsync(); course.DraftVersionId = version.Id; await db.SaveChangesAsync();
         };
@@ -105,7 +117,10 @@ public sealed class CourseCoverServiceTests
         Assert.Empty(await db.MediaAssets.ToListAsync()); Assert.Empty(store.Files);
         Assert.All(await db.CourseVersions.ToListAsync(), version => Assert.Null(version.CoverMediaAssetId));
     }
-    [Theory] [InlineData("image/png")] [InlineData("image/jpeg")] [InlineData("image/webp")]
+    [Theory]
+    [InlineData("image/png")]
+    [InlineData("image/jpeg")]
+    [InlineData("image/webp")]
     public async Task Private_storage_supports_image_signatures_and_rejects_wrong_bytes(string mime)
     {
         var root = Path.Combine(Path.GetTempPath(), "esham-cover-test-" + Guid.NewGuid().ToString("N"));

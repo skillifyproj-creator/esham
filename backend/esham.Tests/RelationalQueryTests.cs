@@ -15,8 +15,14 @@ public sealed class RelationalQueryTests
     private static AppDbContext Context() => new(new DbContextOptionsBuilder<AppDbContext>()
         .UseSqlServer("Server=query-check.invalid;Database=Offline;Integrated Security=True")
         .AddInterceptors(new SuppressConnectionOpening(), new CaptureCommand()).Options);
-    [Theory] [InlineData("mine")] [InlineData("detail")] [InlineData("draft")]
-    [InlineData("public")] [InlineData("publicDetail")] [InlineData("categories")] [InlineData("children")]
+    [Theory]
+    [InlineData("mine")]
+    [InlineData("detail")]
+    [InlineData("draft")]
+    [InlineData("public")]
+    [InlineData("publicDetail")]
+    [InlineData("categories")]
+    [InlineData("children")]
     public async Task Read_queries_translate_to_sql_server_without_opening_a_connection(string query)
     {
         await using var db = Context(); var courses = new CourseService(db); var categories = new CategoryService(db);
@@ -43,7 +49,8 @@ public sealed class RelationalQueryTests
             Assert.DoesNotContain("StorageKey", exception.Sql);
         }
     }
-    [Fact] public void Current_model_matches_the_latest_generated_migration_snapshot()
+    [Fact]
+    public void Current_model_matches_the_latest_generated_migration_snapshot()
     {
         using var db = Context();
         var migrations = db.GetService<IMigrationsAssembly>();

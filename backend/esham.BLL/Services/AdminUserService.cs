@@ -52,8 +52,10 @@ public sealed class AdminUserService(AppDbContext db, UserManager<ApplicationUse
         if (query.Role is not null)
         {
             var allowed = query.Role == "administrators" ? new[] { "GENERALADMIN", "CATEGORYADMIN" } : [query.Role.ToUpperInvariant()];
-            matching = matching.Where(user => (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
-                where membership.UserId == user.Id && allowed.Contains(role.NormalizedName!) select membership).Any());
+            matching = matching.Where(user => (from membership in db.UserRoles
+                                               join role in db.Roles on membership.RoleId equals role.Id
+                                               where membership.UserId == user.Id && allowed.Contains(role.NormalizedName!)
+                                               select membership).Any());
         }
         if (query.Status == "locked") matching = matching.Where(x => x.LockoutEnabled && x.LockoutEnd > now);
         if (query.Status == "unlocked") matching = matching.Where(x => !x.LockoutEnabled || x.LockoutEnd == null || x.LockoutEnd <= now);
@@ -61,8 +63,10 @@ public sealed class AdminUserService(AppDbContext db, UserManager<ApplicationUse
         var page = await matching.OrderBy(x => x.NormalizedUserName).ThenBy(x => x.Id)
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct);
         var ids = page.Select(x => x.Id).ToArray();
-        var memberships = await (from membership in db.UserRoles.AsNoTracking() join role in db.Roles.AsNoTracking() on membership.RoleId equals role.Id
-            where ids.Contains(membership.UserId) select new { membership.UserId, role.Name }).ToListAsync(ct);
+        var memberships = await (from membership in db.UserRoles.AsNoTracking()
+                                 join role in db.Roles.AsNoTracking() on membership.RoleId equals role.Id
+                                 where ids.Contains(membership.UserId)
+                                 select new { membership.UserId, role.Name }).ToListAsync(ct);
         return ServiceResult<AdminUserPage>.Ok(new(page.Select(user => Map(user,
             memberships.Where(x => x.UserId == user.Id).Select(x => x.Name!), now)).ToArray(), query.Page, query.PageSize, total));
     }
@@ -136,9 +140,10 @@ public sealed class AdminUserService(AppDbContext db, UserManager<ApplicationUse
                     && (changeRoles ? !desired!.Contains("GeneralAdmin") : lockoutEnd > now && user.LockoutEnabled);
                 if (removesAvailability)
                 {
-                    var available = await (from membership in db.UserRoles join candidate in db.Users on membership.UserId equals candidate.Id
-                        where membership.RoleId == adminRole.Id && (!candidate.LockoutEnabled || candidate.LockoutEnd == null || candidate.LockoutEnd <= now)
-                        select candidate.Id).CountAsync(ct);
+                    var available = await (from membership in db.UserRoles
+                                           join candidate in db.Users on membership.UserId equals candidate.Id
+                                           where membership.RoleId == adminRole.Id && (!candidate.LockoutEnabled || candidate.LockoutEnd == null || candidate.LockoutEnd <= now)
+                                           select candidate.Id).CountAsync(ct);
                     if (available <= 1) return Fail<AdminUserDto>(ServiceFailure.Conflict, "The last unlocked GeneralAdmin must be preserved.");
                 }
                 if (string.Equals(user.Id, actorId, StringComparison.OrdinalIgnoreCase))
@@ -166,9 +171,14 @@ public sealed class AdminUserService(AppDbContext db, UserManager<ApplicationUse
                     if (!lockoutEnd.HasValue) Require(await users.ResetAccessFailedCountAsync(user));
                 }
                 Require(await users.UpdateSecurityStampAsync(user)); // Also saves the synchronized persona.
-                db.AdminActivityLogs.Add(new AdminActivityLog { ActorUserId = actorId, TargetType = "user", TargetId = id,
+                db.AdminActivityLogs.Add(new AdminActivityLog
+                {
+                    ActorUserId = actorId,
+                    TargetType = "user",
+                    TargetId = id,
                     Action = changeRoles ? "user.roles.changed" : lockoutEnd.HasValue ? "user.lockout.set" : "user.lockout.cleared",
-                    Details = "Administrative identity change; existing sessions invalidated." });
+                    Details = "Administrative identity change; existing sessions invalidated."
+                });
                 await db.SaveChangesAsync(ct);
                 var response = Map(user, await users.GetRolesAsync(user), now);
                 await transaction.CommitAsync(ct);

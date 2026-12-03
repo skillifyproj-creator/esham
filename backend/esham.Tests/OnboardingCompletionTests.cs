@@ -10,8 +10,11 @@ namespace esham.Tests;
 
 public sealed class OnboardingCompletionTests
 {
-    [Theory] [InlineData("instructor", false)] [InlineData("learner", false)]
-    [InlineData("both", false)] [InlineData("instructor", true)]
+    [Theory]
+    [InlineData("instructor", false)]
+    [InlineData("learner", false)]
+    [InlineData("both", false)]
+    [InlineData("instructor", true)]
     public async Task Persisted_legacy_and_guid_profiles_use_the_same_existing_completion_rules(string persona, bool guidSelection)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var services = scope.ServiceProvider;
@@ -40,7 +43,11 @@ public sealed class OnboardingCompletionTests
         Assert.Empty(await db.Wallets.ToListAsync()); // Reading completeness never finalizes/grants anything.
     }
 
-    [Theory] [InlineData("name")] [InlineData("username")] [InlineData("goal")] [InlineData("categories")]
+    [Theory]
+    [InlineData("name")]
+    [InlineData("username")]
+    [InlineData("goal")]
+    [InlineData("categories")]
     public async Task Genuinely_incomplete_profiles_still_require_onboarding(string missing)
     {
         using var provider = Services(); using var scope = provider.CreateScope(); var services = scope.ServiceProvider;

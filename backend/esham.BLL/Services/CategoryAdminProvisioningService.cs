@@ -53,9 +53,16 @@ public sealed class CategoryAdminProvisioningService(AppDbContext db, UserManage
                 var assigned = await users.AddToRoleAsync(user, "CategoryAdmin");
                 if (!assigned.Succeeded) throw new InvalidOperationException("CategoryAdmin role assignment failed.");
                 db.CategoryAdminAssignments.AddRange(categories.Select(x => new CategoryAdminAssignment { UserId = user.Id, CategoryId = x.Id }));
-                db.AdminActivityLogs.Add(new AdminActivityLog { ActorUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!,
-                    Action = "category-admin.created", TargetType = "user", TargetId = user.Id, TargetName = name,
-                    NewState = "CategoryAdmin", Details = $"Initial category assignments: {categories.Count}." });
+                db.AdminActivityLogs.Add(new AdminActivityLog
+                {
+                    ActorUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!,
+                    Action = "category-admin.created",
+                    TargetType = "user",
+                    TargetId = user.Id,
+                    TargetName = name,
+                    NewState = "CategoryAdmin",
+                    Details = $"Initial category assignments: {categories.Count}."
+                });
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
                 return ServiceResult<object>.Ok(new { user.Id, user.Name, user.Email, Roles = new[] { "CategoryAdmin" }, CategoryIds = categories.Select(x => x.Id).ToArray() });
