@@ -8,6 +8,7 @@ import { teachingSkillsCopy } from "../../i18n/teachingSkillsCopy";
 import InterestsSetup from "./InterestsSetup";
 import { interestsCopy } from "../../data/interestAreas";
 import ProfileSetup, { validUsername } from "./ProfileSetup";
+import { suggestUsername } from "../../services/usernameSuggestion";
 import { profileSetupCopy } from "../../i18n/profileSetupCopy";
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -30,7 +31,7 @@ function loadDraft() {
       avatar: typeof data.avatar === 'string' && data.avatar.startsWith('data:image/jpeg;base64,') ? data.avatar : '',
       role: ['learner', 'instructor', 'both'].includes(data.role) ? data.role : '',
       name: typeof data.name === 'string' ? data.name.slice(0, 80) : '',
-      username: typeof data.username === 'string' ? data.username.slice(0, 24) : '',
+      username: typeof data.username !== 'string' ? '' : data.username.includes('@') ? suggestUsername(data.username, data.name) : data.username.slice(0, 24),
       bio: typeof data.bio === 'string' ? data.bio.slice(0, 500) : '',
       interests: data.interests, teachingAreas: data.teachingAreas,
       learningCategoryIds: data.learningCategoryIds, teachingCategoryIds: data.teachingCategoryIds,
@@ -78,7 +79,9 @@ export default function OnboardingPage() {
   async function submit(event) {
     event.preventDefault();
     const invalid = current === 0 && !draft.role ? 'roleError' : current === 1 && draft.name.trim().length < 2 ? 'nameError' : current === 1 && !validUsername(draft.username) ? 'usernameError' : current === 2 && skillRequirement ? skillRequirement : current === 3 && draft.goal === null ? 'goalError' : '';
-    if (invalid) { setError(invalid); requestAnimationFrame(() => errorRef.current?.focus()); return; }
+    // Name and username errors show under their own field, so focus that field instead of a top alert.
+    const fieldId = { nameError: 'onboarding-name', usernameError: 'onboarding-username' }[invalid];
+    if (invalid) { setError(invalid); requestAnimationFrame(() => (fieldId ? document.getElementById(fieldId) : errorRef.current)?.focus()); return; }
     if (current === 3) {
       const accountId = activeAccount.current;
       try {
@@ -109,7 +112,7 @@ export default function OnboardingPage() {
   return <div className="onboarding-page" dir={language === 'ar' ? 'rtl' : 'ltr'}>
     <header className="onboarding-header"><div className="container onboarding-header-inner"><Link to="/" aria-label={t.exit}><ThemeLogo alt={language === 'ar' ? 'إسهام' : 'Esham'} /></Link><div className="onboarding-tools"><button type="button" onClick={toggleLanguage}>{language === 'ar' ? 'English' : 'العربية'}</button><button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? t.light : t.dark}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} /></button><button type="button" onClick={() => setHelp(true)} aria-label={t.help} title={t.help}><Icon name="info" size={22} /></button><Link to="/" aria-label={t.exit}><Icon name="close" size={21} /></Link></div></div></header>
     <main className="container onboarding-main">
-      <nav aria-label={t.progress}><ol className="onboarding-stepper">{steps.map((id, index) => <li key={id} className={complete || index < current ? 'done' : index === current ? 'active' : ''} aria-current={index === current ? 'step' : undefined}><span className="onboarding-step-line" /><button type="button" disabled={!complete && index > current} onClick={() => move(id)}><span className="onboarding-step-number">{complete || index < current ? '✓' : index + 1}</span>{index === 2 && draft.role !== "learner" ? language === "ar" ? draft.role === "instructor" ? "مهاراتك" : "اهتماماتك وخبرتك" : draft.role === "instructor" ? "Your expertise" : "Interests & expertise" : t.steps[index]}</button></li>)}</ol></nav>
+      <nav aria-label={t.progress}><ol className="onboarding-stepper">{steps.map((id, index) => <li key={id} className={complete || index < current ? 'done' : index === current ? 'active' : ''} aria-current={index === current ? 'step' : undefined}><span className="onboarding-step-line" /><button type="button" disabled={!complete && index > current} onClick={() => move(id)}><span className="onboarding-step-label">{index === 2 && draft.role !== "learner" ? language === "ar" ? draft.role === "instructor" ? "مهاراتك" : "اهتماماتك وخبرتك" : draft.role === "instructor" ? "Your expertise" : "Interests & expertise" : t.steps[index]}</span>{(complete || index < current) && <span className="sr-only">{language === "ar" ? " (مكتملة)" : " (done)"}</span>}</button></li>)}</ol></nav>
       {complete ? <SetupComplete draft={draft} photo={photo} onEdit={() => move("role")} /> : <form onSubmit={submit} noValidate>
         <div className="onboarding-heading"><span className="onboarding-kicker">{t.label}</span><h1>{title}</h1><p>{intro}</p></div>
         <div className="onboarding-navigation">
@@ -117,7 +120,7 @@ export default function OnboardingPage() {
             {current > 0 && <button type="button" className="onboarding-back" onClick={() => move(steps[current - 1])}>{t.back}</button>}
             <button className="onboarding-next" type="submit" disabled={busy || (current >= 2 && (catalog.loading || Boolean(catalog.error)))} aria-busy={busy}>{current === 3 ? t.finish : t.next}<span aria-hidden="true">{language === 'ar' ? '←' : '→'}</span></button>
           </div>
-          {error && <p ref={errorRef} tabIndex={-1} role="alert" className="onboarding-error">{error === "teachingError" ? teachingSkillsCopy[language].required : t[error] || profileSetupCopy[language][error] || error}</p>}
+          {error && !["nameError", "usernameError"].includes(error) && <p ref={errorRef} tabIndex={-1} role="alert" className="onboarding-error">{error === "teachingError" ? teachingSkillsCopy[language].required : t[error] || profileSetupCopy[language][error] || error}</p>}
         </div>
         {current === 0 && <fieldset className="onboarding-role-grid"><legend className="sr-only">{t.title}</legend>{t.roles.map(role => <label key={role.id} className={`onboarding-role-card ${draft.role === role.id ? 'selected' : ''} ${role.id === 'both' ? 'combined' : ''}`}>
           <input type="radio" name="role" value={role.id} checked={draft.role === role.id} onChange={() => update({ role: role.id })} aria-label={role.title} aria-describedby={`role-${role.id}-description`} />

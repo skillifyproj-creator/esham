@@ -8,6 +8,8 @@ import { Link, useNavigate } from "react-router";
 
 import { usePreferences } from "../../context/PreferencesContext";
 import { signupCopy } from "../../i18n/signupCopy";
+import { passwordMeetsPolicy } from "./passwordValidation";
+import PasswordChecklist from "../../components/PasswordChecklist";
 import Icon from "../../components/Icon";
 
 import "../../styles/auth.css";
@@ -71,7 +73,7 @@ export default function SignupPage() {
       next.email = "emailError";
     }
 
-    if (values.password.length < 8) {
+    if (!passwordMeetsPolicy(values.password)) {
       next.password = "passwordError";
     }
 
@@ -88,9 +90,12 @@ export default function SignupPage() {
     if (Object.keys(next).length === 0 && !busy) {
       setBusy(true); setRequestError('');
       let registered;
-      try { registered = await accountRequest('/auth/register', { name: values.name.trim(), email: values.email.trim(), password: values.password }); if (!registered?.profile?.id) throw { code: 'response' }; await sessionState.refresh(); }
+      try { registered = await accountRequest('/auth/register', { name: values.name.trim(), email: values.email.trim(), password: values.password }); if (!registered?.profile?.id) throw { code: 'response' }; if (!registered.verificationRequired) await sessionState.refresh(); }
       catch (error) { setRequestError(accountError(error, language)); setBusy(false); return; }
-      setBusy(false); navigate('/onboarding/role');
+      setBusy(false);
+      // New accounts confirm their email with the 6-digit code before getting a session.
+      if (registered.verificationRequired) navigate('/verify-email', { state: { email: values.email.trim() } });
+      else navigate('/onboarding/role');
     }
     // Passwords are never persisted in browser storage.
   }
@@ -217,13 +222,13 @@ export default function SignupPage() {
                           }))
                         }
                       >
-                        <Icon name={visible[name] ? "eye-off" : "eye"} size={20} />
+                        <Icon name={visible[name] ? "eye" : "eye-off"} size={20} />
                       </button>
                     )}
                   </div>
 
-                  {name === "password" && !error && (
-                    <small id="signup-password-hint">{t.passwordHint}</small>
+                  {name === "password" && (
+                    <PasswordChecklist value={values.password} language={language} id="signup-password-hint" />
                   )}
 
                   {error && (

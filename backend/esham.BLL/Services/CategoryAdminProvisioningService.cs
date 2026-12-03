@@ -31,6 +31,8 @@ public sealed class CategoryAdminProvisioningService(AppDbContext db, UserManage
             || input.CategoryIds is null || input.CategoryIds.Length > 100 || input.CategoryIds.Contains(Guid.Empty)
             || input.CategoryIds.Distinct().Count() != input.CategoryIds.Length)
             return ServiceResult<object>.Fail(ServiceFailure.Validation, "Provide a name, valid email, password and unique category IDs.");
+        if (!PasswordPolicy.IsStrong(input.Password))
+            return ServiceResult<object>.Fail(ServiceFailure.Validation, PasswordPolicy.Description);
         try
         {
             return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>

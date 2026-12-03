@@ -35,7 +35,7 @@ public sealed class AccountSecurityService(AppDbContext db, UserManager<Applicat
     // True when reset links are sent by real email (SMTP configured) instead of isolated capture.
     public bool EmailDelivery => email?.Configured == true;
     private static ServiceResult<bool> Fail(ServiceFailure f, string code) => ServiceResult<bool>.Fail(f, code.Replace('_', ' '), code);
-    private static bool ValidNewPassword(string? password) => password is { Length: >= 8 and <= 256 } && password.Any(char.IsLetter) && password.Any(char.IsDigit);
+    private static bool ValidNewPassword(string? password) => PasswordPolicy.IsStrong(password);
     public async Task<ServiceResult<bool>> ForgotAsync(PasswordForgot input, CancellationToken ct = default)
     {
         if (!await gate.IsEnabledAsync(Phase5Capability.AccountSecurity, ct)) return Fail(ServiceFailure.Forbidden, "phase5_account_disabled");
