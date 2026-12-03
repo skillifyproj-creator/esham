@@ -7,3 +7,4 @@
 
 /* Keep "Change password" and "Sign out all sessions" apart, side by side or wrapped. */
 .account-password > .button { margin-block-start: 12px; margin-inline-end: 12px; }
+.account-page .account-password-input input:focus-visible{outline:none}.account-page .account-password-input:focus-within{outline:3px solid var(--green);outline-offset:3px}

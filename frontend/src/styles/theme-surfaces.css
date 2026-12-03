@@ -956,3 +956,8 @@
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .workspace-dropdown:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { box-shadow: 0 14px 40px color-mix(in srgb, var(--black-00) 35%, transparent) !important; }
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .workspace-switch:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { color: var(--text) !important; }
 }
+
+/* Inputs inside a framed field (password with show/hide button) show focus on the outer frame only;
+   the dark-theme input outline above would otherwise draw a second, inner box. */
+:root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-input-wrap input:focus-visible:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)),
+:root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .account-password-input input:focus-visible:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { outline: none !important; }
