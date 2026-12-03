@@ -17,6 +17,7 @@ export function gatewayConfig(env=process.env) {
   return {origin:origin.origin,host:origin.host,hosts:[...new Set(hosts)],sessionUrl:session.href};
 }
 import { identityCookie } from './identity-cookie.mjs';
+import { createAccountLoader } from './account-context.mjs';
 import { createCourseLoader, isGuid } from './course-context.mjs';
 export { identityCookie };
 // Use an existing server-owned cookie session. No keys, tokens or local profile claims from the frontend.
@@ -32,10 +33,11 @@ export async function verifySession(cookie, sessionUrl, fetcher=fetch, {signal}=
   const learner=profile.roles.includes('Learner'),instructor=profile.roles.includes('Instructor');
   return {id:profile.id,role:learner&&instructor?'both':instructor?'instructor':learner?'learner':'account'};
 }
-export async function createGateway({config,assistantOptions={},videoOptions={},authenticate=verifySession,loadCatalog,loadCourse}={}) {
+export async function createGateway({config,assistantOptions={},videoOptions={},authenticate=verifySession,loadCatalog,loadCourse,loadAccount}={}) {
   if(!config)config=gatewayConfig();
   loadCatalog ||= backendCatalog(config.sessionUrl);
   loadCourse ||= createCourseLoader(config.sessionUrl);
+  loadAccount ||= createAccountLoader(config.sessionUrl);
   const assistant=createAssistantServer({...assistantOptions,allowedOrigins:['http://127.0.0.1:5174']}),video=createReviewServer({...videoOptions,allowedOrigins:['http://127.0.0.1:5174']});
   const listen=server=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve(server.address().port);});});
   let assistantPort,videoPort;
@@ -117,6 +119,9 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
         }
         // Catalog comes only from the trusted backend. Client roles/owners are never forwarded.
         const {message,language,history,document,image,query,interests,scope,exclude,level,courseId,enrollmentId}=body;
+        // The caller's own account summary (balance, enrollments, progress, certificates…), read with their session.
+        const roles=identity.role==='both'?['Learner','Instructor']:identity.role==='instructor'?['Instructor']:identity.role==='learner'?['Learner']:[];
+        const accountRequest=path==='/assistant/chat'?loadAccount({cookie:req.headers.cookie,accountId:identity.id,roles,language:language==='en'?'en':'ar',signal:cancellation.signal}).catch(()=>null):null;
         // Course content is loaded here with the caller's own session; browser-supplied course text is never accepted.
         let course;
         if(path==='/assistant/chat'&&(isGuid(courseId)||isGuid(enrollmentId))){
@@ -125,7 +130,9 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
           if(cancellation.signal.aborted)return;
           course=loaded||{unavailable:true};
         }
-        body=Buffer.from(JSON.stringify({message,language,history,document,image,query,interests,scope,exclude,level,...(course?{course}:{}),catalog:await loadCatalog()}));headers['Content-Length']=body.length;
+        let account;
+        if(accountRequest){account=(await accountRequest)||{unavailable:true};if(cancellation.signal.aborted)return;}
+        body=Buffer.from(JSON.stringify({message,language,history,document,image,query,interests,scope,exclude,level,...(course?{course}:{}),...(account?{account}:{}),catalog:await loadCatalog()}));headers['Content-Length']=body.length;
       }else if(Number(req.headers['content-length'])>20*1024*1024)return reply(413,'screening-cloud-size');
       else if(req.headers['x-review-mode']==='async'){
         let size=0;const chunks=[];
