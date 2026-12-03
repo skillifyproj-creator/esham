@@ -139,3 +139,14 @@ test('whole admin workspaces require canonical role membership before rendering 
   assert.match(render(tree(),{status:'authenticated',session:{profile:{id,roles:[required]}}}),/PRIVATE WORKSPACE/);
  }
 });
+
+test('administrators page shows which categories each administrator works on', () => {
+  const scope = pages.administratorScope, categories = [
+    { id: 'c1', nameAr: 'برمجة', nameEn: 'Programming', adminIds: ['ali'] },
+    { id: 'c2', nameAr: 'تصميم', nameEn: 'Design', adminIds: ['ali', 'sara'] },
+  ];
+  assert.equal(scope({ id: 'ali', roles: ['CategoryAdmin'] }, categories, 'ar'), 'برمجة، تصميم');
+  assert.equal(scope({ id: 'sara', roles: ['CategoryAdmin'] }, categories, 'en'), 'Design');
+  assert.equal(scope({ id: 'new', roles: ['CategoryAdmin'] }, categories, 'ar'), 'غير مُسند لأي تصنيف');
+  assert.equal(scope({ id: 'boss', roles: ['GeneralAdmin'] }, categories, 'ar'), 'كل التصنيفات (مدير عام)');
+});
