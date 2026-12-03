@@ -160,6 +160,9 @@ test('revision notification links accept only the server-resolved local review w
   assert.equal(notificationTarget(item),item.targetUrl);
   for(const targetUrl of ['https://evil.example','//evil.example', '/admin', item.targetUrl+'?next=https://evil.example']) assert.equal(notificationTarget({...item,targetUrl}),null);
   assert.equal(notificationTarget({...item,notificationType:'unknown'}),null);
+  const rejected={...item,notificationType:'course.rejected'};
+  assert.equal(notificationTarget(rejected),item.targetUrl);
+  assert.equal(notificationTarget({...rejected,targetUrl:'/admin'}),null);
 });
 
 test('owner publication notification links only to a real local public course route', async () => {

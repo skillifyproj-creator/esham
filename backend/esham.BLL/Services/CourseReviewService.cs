@@ -244,17 +244,22 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
                     "تم اعتماد دورتك ونشرها", "Your course has been approved and published",
                     "تم اعتماد الدورة ونشرها بنجاح. يمكنك عرض النسخة المنشورة الآن.",
                     "Your course was approved and published successfully. View the published course."), ct);
-            if (request.Decision == "changes_requested")
+            if (request.Decision is "changes_requested" or "rejected")
             {
                 // The decision ID is the persisted event identity. The course lock and pending-state
                 // check prevent repeated decisions; staging shares the decision's transaction.
                 var feedback = decision.Comment!;
                 // Notification storage allows 2000 characters; the linked review retains all 4000.
                 var excerpt = feedback.Length > 1800 ? feedback[..1800] + "…" : feedback;
-                await new NotificationWriter(db).StageAsync(new(decision.Id, course.OwnerUserId, "course.changes_requested",
-                    "تعديلات مطلوبة على دورتك", "Changes required for your course",
-                    "طلب المراجع تعديل محتوى الدورة: " + excerpt,
-                    "The reviewer requested changes to your course content: " + excerpt), ct);
+                await new NotificationWriter(db).StageAsync(request.Decision == "rejected"
+                    ? new esham.BLL.DTOs.Notifications.CreateNotification(decision.Id, course.OwnerUserId, "course.rejected",
+                        "تم رفض دورتك", "Your course was rejected",
+                        "رفض المراجع الدورة ولن تُنشر. سبب الرفض: " + excerpt,
+                        "The reviewer rejected your course and it will not be published. Reason: " + excerpt)
+                    : new(decision.Id, course.OwnerUserId, "course.changes_requested",
+                        "تعديلات مطلوبة على دورتك", "Changes required for your course",
+                        "طلب المراجع تعديل محتوى الدورة: " + excerpt,
+                        "The reviewer requested changes to your course content: " + excerpt), ct);
             }
             Log(course, version, actor, "course." + request.Decision, "pending", request.Comment?.Trim());
             return ServiceResult<Guid>.Ok(version.Id);
