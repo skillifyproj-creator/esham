@@ -522,3 +522,13 @@ test('privacy policy renders in both languages, names third-party processing and
     assert.ok(footer.includes('href="/privacy-policy"'), language);
   }
 });
+
+test('hover hints explain unclear controls in the label language and fall back to aria-label for icons', async () => {
+  const { hintFor } = await import('../src/services/hoverHints.js');
+  const control = (text, aria = null) => ({ innerText: text, getAttribute: name => (name === 'aria-label' ? aria : null) });
+  assert.match(hintFor(control('فتح الوايت بورد')), /^$/);
+  assert.match(hintFor(control('تسجيل الخروج من كل الجلسات')), /كل الأجهزة/);
+  assert.match(hintFor(control('Sign out all sessions')), /every device/);
+  assert.match(hintFor(control('إضافة\n +')), /المهارة/);
+  assert.equal(hintFor(control('', 'إرسال')), 'إرسال');
+});
