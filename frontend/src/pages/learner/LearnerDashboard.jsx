@@ -277,7 +277,7 @@ export default function LearnerDashboard() {
                 </p>
 
                 <div className="learner-recommendations">
-                  <CatalogStatus loading={catalogLoading} error={catalogError} empty={!recommendations.length} reload={reloadCatalog} />
+                  <CatalogStatus loading={catalogLoading} error={catalogError} empty={!recommendations.length} reload={reloadCatalog} hasContent={courses.length > 0} />
                   {recommendations.map((course) => (
                     <CourseCard key={course.id} course={course} />
                   ))}

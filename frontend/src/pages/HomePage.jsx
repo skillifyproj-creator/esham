@@ -132,7 +132,7 @@ export default function HomePage() {
             ))}
           </div>
           <div className="courses-grid" aria-live="polite">
-            <CatalogStatus loading={loading || catalog.loading} error={error || catalog.error} empty={!filtered.length} reload={reload} />
+            <CatalogStatus loading={loading || catalog.loading} error={error || catalog.error} empty={!filtered.length} reload={reload} hasContent={courses.length > 0} />
             {filtered.map((course) => (
               <CourseCard
                 key={course.id}
