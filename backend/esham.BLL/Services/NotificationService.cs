@@ -35,9 +35,9 @@ public sealed class NotificationService(AppDbContext db, UserManager<Application
                 x.CreatedAt, x.IsRead, x.ReadAt, null)).ToListAsync(ct);
         // Resolve targets from persisted decisions, never from notification message text.
         // Ownership is checked again so a notification cannot expose another owner's workflow.
-        var revisionIds = items.Where(x => x.NotificationType == "course.changes_requested" || x.NotificationType == "course.published").Select(x => x.Id).ToArray();
+        var revisionIds = items.Where(x => x.NotificationType is "course.changes_requested" or "course.rejected" or "course.published").Select(x => x.Id).ToArray();
         var targets = await db.CourseReviewDecisions.AsNoTracking()
-            .Where(x => revisionIds.Contains(x.Id) && (x.Decision == "changes_requested" || x.Decision == "approved") && x.CourseVersion.Course.OwnerUserId == user.Id)
+            .Where(x => revisionIds.Contains(x.Id) && (x.Decision == "changes_requested" || x.Decision == "rejected" || x.Decision == "approved") && x.CourseVersion.Course.OwnerUserId == user.Id)
             .Select(x => new { x.Id, x.CourseVersion.CourseId }).ToDictionaryAsync(x => x.Id, x => x.CourseId, ct);
         items = items.Select(x => targets.TryGetValue(x.Id, out var courseId)
             ? x with { TargetUrl = x.NotificationType == "course.published" ? $"/courses/{courseId:D}" : $"/instructor/courses/{courseId:D}/review" } : x).ToList();

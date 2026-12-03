@@ -109,7 +109,7 @@ export function notificationTarget(item) {
   if (typeof item.targetUrl !== 'string') return null;
   const id = '[\\da-f]{8}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{12}';
   const pattern = item.notificationType === 'course.published' ? `^/courses/${id}$`
-    : item.notificationType === 'course.changes_requested' ? `^/instructor/courses/${id}/review$`
+    : ['course.changes_requested', 'course.rejected'].includes(item.notificationType) ? `^/instructor/courses/${id}/review$`
     : item.notificationType === 'course.review_requested' ? `^/(category-admin|admin)/courses/${id}/review$`
     : item.notificationType === 'task.submitted' ? '^/instructor/submissions$'
     : item.notificationType === 'task.assessed' ? `^/learner/enrollments/${id}/submissions/${id}$`

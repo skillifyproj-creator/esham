@@ -122,6 +122,11 @@ public sealed class CourseReviewWorkflowTests
         Assert.Equal(ServiceFailure.Conflict, (await s.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("approved", null))).Failure);
         var old = (await s.GetAsync(d.CourseId, d.VersionId, Owner)).Value!; Assert.Null(old.PublishedVersionId); Assert.Equal(decision, old.Version.ReviewStatus);
         Assert.Equal("Please improve the explanation", Assert.Single(old.Decisions).Comment);
+        // The owner is told about either outcome, with the reviewer's reason, under the decision's identity.
+        var notice = Assert.Single(await db.Notifications.AsNoTracking().Where(x => x.RecipientUserId == Owner.UserId).ToListAsync());
+        Assert.Equal(decision == "rejected" ? "course.rejected" : "course.changes_requested", notice.NotificationType);
+        Assert.Contains("Please improve the explanation", notice.MessageAr); Assert.Contains("Please improve the explanation", notice.MessageEn);
+        Assert.Equal((await db.CourseReviewDecisions.SingleAsync()).Id, notice.Id);
         var next = (await s.ReviseAsync(d.CourseId, Owner, new(d.VersionId))).Value; Assert.NotEqual(d.VersionId, next);
         var revised = (await s.GetAsync(d.CourseId, null, Owner)).Value!; Assert.Equal("draft", revised.Version.ReviewStatus); Assert.Equal(2, revised.Version.VersionNumber);
         Assert.NotEqual(old.Sections[0].Id, revised.Sections[0].Id); Assert.NotEqual(old.Sections[0].Lessons[0].Id, revised.Sections[0].Lessons[0].Id);
