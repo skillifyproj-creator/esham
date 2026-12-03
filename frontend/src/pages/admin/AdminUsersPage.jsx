@@ -16,11 +16,11 @@ export function AdminAccess({ children }) {
   return children;
 }
 
-export default function AdminUsersPage({ administratorsOnly = false, onCreated }) {
-  return <AdminAccess><Directory administratorsOnly={administratorsOnly} onCreated={onCreated}/></AdminAccess>;
+export default function AdminUsersPage({ administratorsOnly = false, onCreated, categories }) {
+  return <AdminAccess><Directory administratorsOnly={administratorsOnly} onCreated={onCreated} categories={categories}/></AdminAccess>;
 }
 
-function Directory({ administratorsOnly, onCreated }) {
+function Directory({ administratorsOnly, onCreated, categories }) {
   const { language } = usePreferences();
   const session = useAccountSession();
   const t = (ar, en) => language === 'ar' ? ar : en;
@@ -55,7 +55,7 @@ function Directory({ administratorsOnly, onCreated }) {
     {createdNotice && <p role="status">{t('تم إنشاء مدير التصنيف وحفظ الإسنادات في الخادم.', 'CategoryAdmin and assignments created on the server.')}</p>}
     {loading && <section className="sa-panel" role="status">{t('جارٍ تحميل الحسابات…', 'Loading accounts…')}</section>}
     {error && <section className="sa-panel"><p role="alert">{adminUserMessage(error, language)}</p><button className="sa-button" onClick={() => setRevision(value => value + 1)}>{t('إعادة المحاولة', 'Retry')}</button></section>}
-    {!loading && !error && <section className="sa-panel"><div className="sa-table-wrap"><table><thead><tr>{[t('الاسم', 'Name'), t('البريد الإلكتروني', 'Email'), t('أدوار Identity', 'Identity roles'), t('قفل الدخول', 'Sign-in lockout'), t('الإجراءات', 'Actions')].map(value => <th key={value}>{value}</th>)}</tr></thead><tbody><AdminUserRows users={data?.items || []} onDetails={details}/></tbody></table></div>{!data?.items.length && <p role="status">{t('لا توجد حسابات مطابقة.', 'No matching accounts.')}</p>}<div className="sa-form-actions"><button className="sa-button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{t('السابق', 'Previous')}</button><span>{page} · {data?.totalCount ?? 0} {t('حساب', 'accounts')}</span><button className="sa-button" disabled={!data || page * data.pageSize >= data.totalCount} onClick={() => setPage(value => value + 1)}>{t('التالي', 'Next')}</button></div></section>}
+    {!loading && !error && <section className="sa-panel"><div className="sa-table-wrap"><table><thead><tr>{[t('الاسم', 'Name'), t('البريد الإلكتروني', 'Email'), t('أدوار Identity', 'Identity roles'), ...(administratorsOnly ? [t('التصنيفات', 'Categories')] : []), t('قفل الدخول', 'Sign-in lockout'), t('الإجراءات', 'Actions')].map(value => <th key={value}>{value}</th>)}</tr></thead><tbody><AdminUserRows users={data?.items || []} onDetails={details} categories={administratorsOnly ? categories || [] : null}/></tbody></table></div>{!data?.items.length && <p role="status">{t('لا توجد حسابات مطابقة.', 'No matching accounts.')}</p>}<div className="sa-form-actions"><button className="sa-button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{t('السابق', 'Previous')}</button><span>{page} · {data?.totalCount ?? 0} {t('حساب', 'accounts')}</span><button className="sa-button" disabled={!data || page * data.pageSize >= data.totalCount} onClick={() => setPage(value => value + 1)}>{t('التالي', 'Next')}</button></div></section>}
     {creating && <CreateAdministratorDialog onClose={() => setCreating(false)} onCreated={created => { setCreating(false); setCreatedNotice(true); setSearch(created.email); setRole(''); setStatus(''); setPage(1); setRevision(value => value + 1); onCreated?.(); }}/>}
     {(detailLoading || detailError || target) && <Modal title={t('تفاصيل الحساب', 'Account details')} onClose={() => { detailGeneration.current++; setTarget(null); setDetailError(null); setDetailLoading(false); }}>
       {detailLoading && <p role="status">{t('جارٍ تحميل التفاصيل…', 'Loading details…')}</p>}{detailError && <><p role="alert">{adminUserMessage(detailError, language)}</p><button className="sa-button" onClick={() => details(detailId)}>{t('إعادة المحاولة', 'Retry')}</button></>}
@@ -63,10 +63,20 @@ function Directory({ administratorsOnly, onCreated }) {
   </>;
 }
 
-export function AdminUserRows({ users, onDetails }) {
+// Which categories an administrator works on: GeneralAdmin covers the whole platform,
+// a CategoryAdmin only the categories assigned to them (from the categories list).
+export function administratorScope(user, categories, language) {
+  const ar = language === 'ar';
+  if (user.roles.includes('GeneralAdmin')) return ar ? 'كل التصنيفات (مدير عام)' : 'All categories (general admin)';
+  if (!user.roles.includes('CategoryAdmin')) return '—';
+  const names = categories.filter(category => (category.adminIds || []).includes(user.id)).map(category => ar ? category.nameAr : category.nameEn);
+  return names.length ? names.join('، ') : ar ? 'غير مُسند لأي تصنيف' : 'Not assigned to any category';
+}
+
+export function AdminUserRows({ users, onDetails, categories = null }) {
   const { language } = usePreferences();
   const t = (ar, en) => language === 'ar' ? ar : en;
-  return users.map(user => <tr key={user.id}><td><b>{user.name || user.username || user.id}</b></td><td dir="ltr">{user.email || '—'}</td><td>{user.roles.join(', ') || t('إعداد غير مكتمل', 'Onboarding incomplete')}</td><td><span className={`sa-pill ${user.isLockedOut ? 'inactive' : 'active'}`}>{user.isLockedOut ? t('مقفل مؤقتًا', 'Locked out') : t('غير مقفل', 'Unlocked')}</span></td><td><button className="sa-text-button" onClick={() => onDetails(user.id)}>{t('عرض التفاصيل / إدارة', 'Details / manage')}</button></td></tr>);
+  return users.map(user => <tr key={user.id}><td><b>{user.name || user.username || user.id}</b></td><td dir="ltr">{user.email || '—'}</td><td>{user.roles.join(', ') || t('إعداد غير مكتمل', 'Onboarding incomplete')}</td>{categories && <td>{administratorScope(user, categories, language)}</td>}<td><span className={`sa-pill ${user.isLockedOut ? 'inactive' : 'active'}`}>{user.isLockedOut ? t('مقفل مؤقتًا', 'Locked out') : t('غير مقفل', 'Unlocked')}</span></td><td><button className="sa-text-button" onClick={() => onDetails(user.id)}>{t('عرض التفاصيل / إدارة', 'Details / manage')}</button></td></tr>);
 }
 
 export function UserDetails({ user, actorId, onReload, onChanged }) {
