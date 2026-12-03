@@ -987,3 +987,7 @@
 .esham-chatbot .attachment-preview small{flex:1 1 100%;max-width:100%;line-height:1.7;color:#475569;padding:4px}
 .esham-chatbot .guest-help-note{line-height:1.8;font-size:13px;color:#475569}
 .esham-chatbot .guest-help-note a{color:#005f49;text-decoration:underline}
+.esham-chatbot .assistant-course-scope{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 12px;padding:10px 14px;border:1px solid #b7dccd;border-radius:12px;background:#eef8f4;color:#1f3b33;font-size:14px;line-height:1.7}
+.esham-chatbot .assistant-course-scope a{color:#005f49;font-weight:600;text-decoration:underline}
+html[data-theme='dark'] .esham-chatbot .assistant-course-scope{background:#13241f;border-color:#2c5146;color:#d7efe6}
+html[data-theme='dark'] .esham-chatbot .assistant-course-scope a{color:#7fd6b6}
