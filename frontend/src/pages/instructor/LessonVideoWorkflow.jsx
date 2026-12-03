@@ -1,5 +1,7 @@
 import VideoScreeningPanel from "../../components/video/VideoScreeningPanel";
 import { screenVideoWithGemini } from '../../services/cloudVideoReview';
+import { matchingScreening } from '../../services/videoSafetyPolicy';
+import { requestVideoHumanReview } from '../../services/courseReviewApi';
 import Icon from '../../components/Icon';
 import VideoTimeline from '../../components/video/VideoTimeline';
 import VideoWhiteboard from '../../components/video/VideoWhiteboard';
@@ -261,6 +263,19 @@ function VideoEnvironment({ mode, data }) {
       return next;
     } finally { if (active.current) setScanning(false); }
   }
+  // The AI may be wrong. Instead of deleting a flagged video, the instructor sends it to the category
+  // admin, who watches it and decides before the course can be published.
+  async function requestHumanReview() {
+    const screening = matchingScreening(metadata);
+    if (busy || screening?.status !== 'review' || screening.provider !== 'gemini') return;
+    if (!metadata.backendAssetId) { keep({ ...metadata, screening: { ...metadata.screening, humanReview: 'pending' } }); return; }
+    setBusy(true); setError('');
+    try {
+      await requestVideoHumanReview(courseId, metadata.backendAssetId, screening);
+      if (active.current) keep({ ...metadata, screening: { ...metadata.screening, humanReview: 'sent' } });
+    } catch (cause) { if (active.current) setError(cause?.message || t('تعذّر إرسال الفيديو للمراجعة. أعد المحاولة.', 'Could not send the video for review. Try again.')); }
+    finally { if (active.current) setBusy(false); }
+  }
   async function runScreening() {
     if (busy || !metadata?.mediaId) return;
     setBusy(true); setError(''); abort.current = new AbortController();
@@ -296,7 +311,13 @@ function VideoEnvironment({ mode, data }) {
       }
       const attachment = await uploadLessonVideo(courseId, sectionId, lessonId, outputBlob, value,
         { sourceMediaAssetId: sourceMediaAssetId || value.sourceMediaAssetId, replaceAttachmentId: replacement.allowed ? replacement.attachmentId : undefined, signal: abort.current.signal });
-      keep({ ...value, backendAssetId: attachment.mediaAssetId, attachmentId: attachment.attachmentId, sourceMediaAssetId: attachment.sourceMediaAssetId, sourceVideo: undefined });
+      let saved = { ...value, backendAssetId: attachment.mediaAssetId, attachmentId: attachment.attachmentId, sourceMediaAssetId: attachment.sourceMediaAssetId, sourceVideo: undefined };
+      const flagged = matchingScreening(saved);
+      if (flagged?.status === 'review' && flagged.humanReview === 'pending') {
+        await requestVideoHumanReview(courseId, attachment.mediaAssetId, flagged);
+        saved = { ...saved, screening: { ...saved.screening, humanReview: 'sent' } };
+      }
+      keep(saved);
       if (!active.current) return;
       navigate(`/instructor/courses/${courseId}/sections/${sectionId}/lessons/${lessonId}/edit`);
     } catch (cause) { if (active.current && cause.name !== 'AbortError') setError(message(cause)); }
@@ -350,7 +371,7 @@ function VideoEnvironment({ mode, data }) {
     {['preview','edit'].includes(mode) && <>
       {media.loading ? <p role="status">{t('تحميل الفيديو…','Loading video…')}</p> : media.url ? <video ref={player} src={media.url} controls playsInline className="video-player" onError={() => setError(t('تعذّر تشغيل الفيديو. اختر ملفًا بترميز مدعوم.','Unable to play this video. Choose a supported codec.'))} onTimeUpdate={event => { if (mode === 'edit' && event.currentTarget.currentTime > end) event.currentTarget.pause(); }}/> : <section className="video-empty"><p>{t('لم يُحفظ ملف فيديو لهذا الدرس بعد.','No video file is saved for this lesson yet.')}</p><Link className="button" to={base}>{t('اختيار فيديو','Choose video')}</Link></section>}
       {metadata?.mediaId && <p className="video-file-meta">{[<bdi key="name" dir="ltr">{metadata.name}</bdi>, <bdi key="size" dir="ltr">{formatBytes(metadata.sizeBytes)}</bdi>, <span key="duration">{duration.toFixed(1)} {t('ثانية','seconds')}</span>, metadata.quality && <bdi key="quality" dir="ltr">{metadata.quality}</bdi>].filter(Boolean).flatMap((item, index) => index ? [<span key={`sep${index}`} aria-hidden="true">·</span>, item] : [item])}</p>}
-      {metadata?.mediaId && <VideoScreeningPanel video={metadata} running={scanning} progress={scanProgress} disabled={busy || media.loading} onScan={runScreening} onCancel={() => abort.current?.abort()} onSeek={time => { if (player.current) { player.current.currentTime = time; player.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }}/>}
+      {metadata?.mediaId && <VideoScreeningPanel video={metadata} running={scanning} progress={scanProgress} disabled={busy || media.loading} onScan={runScreening} onRequestReview={requestHumanReview} onCancel={() => abort.current?.abort()} onSeek={time => { if (player.current) { player.current.currentTime = time; player.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }}/>}
       {mode === 'preview' ? <div className="video-actions video-preview-actions"><Link className="button button-outline" to={base}>{t('اختيار فيديو آخر','Choose another video')}</Link><button className="button" disabled={!media.url || busy} onClick={() => move('edit')}>{t('تعديل وحفظ الفيديو','Edit and save video')}</button><a className="button button-outline" href={media.url || undefined} download={metadata?.name} aria-disabled={!media.url}>{t('تنزيل نسخة','Download a copy')}</a></div> : <>
         <VideoTimeline url={media.url} videoRef={player} duration={duration} start={start} end={end} onRange={(from,to)=>{setStart(from);setEnd(to);}} disabled={busy} language={language} sizeBytes={metadata?.sizeBytes}/>
         <div className="video-device-options"><label>{t('البداية بالثواني','Start in seconds')}<input type="number" min={0} max={duration} step="0.1" value={start} disabled={busy} onChange={event => setStart(Number(event.target.value))}/></label><label>{t('النهاية بالثواني','End in seconds')}<input type="number" min={0} max={duration} step="0.1" value={end} disabled={busy} onChange={event => setEnd(Number(event.target.value))}/></label><label><input type="checkbox" checked={improveAudio} disabled={busy} onChange={event => setImproveAudio(event.target.checked)}/>{t('تسوية مستوى الصوت','Level audio')}</label></div>

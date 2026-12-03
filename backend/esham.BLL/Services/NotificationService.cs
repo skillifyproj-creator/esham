@@ -56,6 +56,20 @@ public sealed class NotificationService(AppDbContext db, UserManager<Application
         items = items.Select(x => x.NotificationType == "announcement.published" ? x with { TargetUrl = "/announcements" } :
             x.NotificationType == "review.created" && reviewTargets.Any(t => t.Id == x.Id && t.Owner == user.Id) ? x with { TargetUrl = "/instructor/feedback" } :
             x.NotificationType == "review.replied" ? x with { TargetUrl = "/learner/reviews" } : x).ToList();
+        // A submitted course links its reviewer to the review page. The notice ID is derived from the
+        // submission log and this recipient, so it is matched against recent submissions, never parsed from text.
+        var reviewRequestIds = items.Where(x => x.NotificationType == CourseReviewService.ReviewRequestedNotice).Select(x => x.Id).ToHashSet();
+        if (reviewRequestIds.Count > 0)
+        {
+            var submissions = await db.AdminActivityLogs.AsNoTracking().Where(x => x.Action == "course.submitted" && x.CourseId != null)
+                .OrderByDescending(x => x.CreatedAt).Take(1000).Select(x => new { x.Id, x.CourseId }).ToListAsync(ct);
+            var courseByNotice = submissions.ToDictionary(x => ModerationAccess.NoticeId(CourseReviewService.ReviewRequestedNotice, x.Id, user.Id), x => x.CourseId!.Value);
+            var categoryAdmin = await (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
+                                       where membership.UserId == user.Id && role.NormalizedName == "CATEGORYADMIN" select membership).AnyAsync(ct);
+            var area = categoryAdmin ? "/category-admin" : "/admin";
+            items = items.Select(x => reviewRequestIds.Contains(x.Id) && courseByNotice.TryGetValue(x.Id, out var courseId)
+                ? x with { TargetUrl = $"{area}/courses/{courseId:D}/review" } : x).ToList();
+        }
         return ServiceResult<NotificationPage>.Ok(new(user.Id, items, query.Page, query.PageSize, total));
     }
 
