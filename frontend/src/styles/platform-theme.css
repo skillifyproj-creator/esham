@@ -111,6 +111,11 @@
   outline-offset: 3px;
 }
 
+/* Framed fields (password with eye button) show the focus ring on the frame only. */
+:root[data-platform-theme="enabled"]:not(:has(.esham-chatbot)) :is(.auth-page .auth-input-wrap, .account-password-input) input:focus-visible {
+  outline: none !important;
+}
+
 :root[data-platform-theme="enabled"][data-theme="light"]:not(:has(.esham-chatbot)) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea,select,.button-outline,.sa-button:not(.primary),.ca-button.secondary,.admin-utility,.workspace-account-trigger) {
   border-color: var(--control-border) !important;
 }
