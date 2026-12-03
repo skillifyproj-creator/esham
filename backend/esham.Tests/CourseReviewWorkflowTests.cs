@@ -136,14 +136,15 @@ public sealed class CourseReviewWorkflowTests
         await using var db = Context(); var d = await Seed(db); var s = new CourseReviewService(db, new Store());
         await s.SubmitAsync(d.CourseId, Owner, new(d.VersionId));
         Assert.Equal(ServiceFailure.Forbidden, (await s.DecideAsync(d.CourseId, d.VersionId, new("general", false, true), new("changes_requested", "Feedback"))).Failure);
-        Assert.Empty(await db.Notifications.ToListAsync());
+        Assert.Empty(await db.Notifications.Where(x => x.RecipientUserId == Owner.UserId).ToListAsync());
+        Assert.Equal(CourseReviewService.ReviewRequestedNotice, (await db.Notifications.SingleAsync(x => x.RecipientUserId == "reviewer")).NotificationType);
         Assert.Equal(ServiceFailure.None, (await s.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("changes_requested", "Improve the video"))).Failure);
-        var notice = Assert.Single(await db.Notifications.AsNoTracking().ToListAsync());
+        var notice = Assert.Single(await db.Notifications.AsNoTracking().Where(x => x.RecipientUserId == Owner.UserId).ToListAsync());
         Assert.Equal(Owner.UserId, notice.RecipientUserId); Assert.Equal("course.changes_requested", notice.NotificationType);
         Assert.Contains("Improve the video", notice.MessageEn); Assert.Contains("Improve the video", notice.MessageAr);
         Assert.Equal((await db.CourseReviewDecisions.SingleAsync()).Id, notice.Id);
         Assert.Equal(ServiceFailure.Conflict, (await s.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("changes_requested", "Improve the video"))).Failure);
-        Assert.Single(await db.Notifications.AsNoTracking().ToListAsync());
+        Assert.Single(await db.Notifications.AsNoTracking().Where(x => x.RecipientUserId == Owner.UserId).ToListAsync());
     }
 
     [Fact]
@@ -154,10 +155,10 @@ public sealed class CourseReviewWorkflowTests
         await s.SubmitAsync(d.CourseId, Owner, new(d.VersionId)); Assert.Empty(await new CourseService(db).GetPublicAsync());
         Assert.Equal(ServiceFailure.Forbidden, (await s.DecideAsync(d.CourseId, d.VersionId, new("outsider", false, false, true), new("approved", null))).Failure);
         await s.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("approved", null));
-        var notice = Assert.Single(await db.Notifications.ToListAsync()); Assert.Equal(Owner.UserId, notice.RecipientUserId); Assert.Equal("course.published", notice.NotificationType);
+        var notice = Assert.Single(await db.Notifications.Where(x => x.RecipientUserId == Owner.UserId).ToListAsync()); Assert.Equal(Owner.UserId, notice.RecipientUserId); Assert.Equal("course.published", notice.NotificationType);
         Assert.Equal((await db.CourseReviewDecisions.SingleAsync()).Id, notice.Id);
         Assert.Equal(d.VersionId, Assert.Single(await new CourseService(db).GetPublicAsync()).PublishedVersionId);
-        Assert.Equal(ServiceFailure.Conflict, (await s.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("approved", null))).Failure); Assert.Single(await db.Notifications.ToListAsync());
+        Assert.Equal(ServiceFailure.Conflict, (await s.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("approved", null))).Failure); Assert.Single(await db.Notifications.Where(x => x.RecipientUserId == Owner.UserId).ToListAsync());
         var next = (await s.ReviseAsync(d.CourseId, Owner, new(d.VersionId))).Value;
         await new CourseService(db).UpdateDraftAsync(d.CourseId, Owner, new() { TitleEn = "PRIVATE draft title" });
         Assert.Equal("Temporary review test", (await new CourseService(db).GetPublicAsync(d.CourseId)).Value!.TitleEn);
@@ -252,4 +253,34 @@ public sealed class CourseReviewWorkflowTests
         Assert.Empty(await db.CourseReviewDecisions.ToListAsync());
     }
 
+    [Fact]
+    public async Task Ai_flagged_video_goes_to_the_category_admin_who_must_confirm_it_before_publishing()
+    {
+        await using var db = Context(); var d = await Seed(db); var service = new CourseReviewService(db, new Store());
+        var lesson = await db.Lessons.FirstAsync(x => x.CourseSection.CourseVersionId == d.VersionId);
+        var video = new MediaAsset { OwnerUserId = "owner", MediaType = "video", MimeType = "video/webm", SizeBytes = 100, StorageKey = "flagged-" + Guid.NewGuid(), ContentHash = Guid.NewGuid().ToString() };
+        db.MediaAssets.Add(video); db.LessonAttachments.Add(new() { LessonId = lesson.Id, MediaAssetId = video.Id, DisplayName = "lesson.webm" }); await db.SaveChangesAsync();
+        var findings = new List<AiVideoFinding> { new(1, "offensive-language", "كلمات مسيئة", "Offensive words") };
+
+        Assert.Equal(ServiceFailure.Forbidden, (await service.RequestVideoReviewAsync(d.CourseId, video.Id, Reviewer, new("gemini", findings))).Failure);
+        Assert.Equal(ServiceFailure.Validation, (await service.RequestVideoReviewAsync(d.CourseId, video.Id, Owner, new("gemini", [new(1, "made-up", null, null)]))).Failure);
+        Assert.Equal(ServiceFailure.NotFound, (await service.RequestVideoReviewAsync(d.CourseId, Guid.NewGuid(), Owner, new("gemini", findings))).Failure);
+        Assert.Equal(ServiceFailure.None, (await service.RequestVideoReviewAsync(d.CourseId, video.Id, Owner, new("gemini", findings))).Failure);
+
+        Assert.Equal(ServiceFailure.None, (await service.SubmitAsync(d.CourseId, Owner, new(d.VersionId))).Failure);
+        var notice = await db.Notifications.SingleAsync(x => x.RecipientUserId == "reviewer");
+        Assert.Equal(CourseReviewService.ReviewRequestedNotice, notice.NotificationType);
+        Assert.Contains("فيديو", notice.MessageAr);
+        Assert.False(await db.Notifications.AnyAsync(x => x.RecipientUserId == "owner"));
+
+        var snapshot = (await service.GetAsync(d.CourseId, null, Reviewer)).Value!;
+        var flagged = Assert.Single(snapshot.FlaggedVideos!);
+        Assert.Equal(video.Id, flagged.MediaAssetId); Assert.Equal(lesson.Id, flagged.LessonId);
+        Assert.Equal("Offensive words", Assert.Single(flagged.Findings).ReasonEn);
+
+        Assert.Equal(ServiceFailure.Validation, (await service.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("approved", null))).Failure);
+        Assert.Null((await db.Courses.AsNoTracking().SingleAsync(x => x.Id == d.CourseId)).PublishedVersionId);
+        Assert.Equal(ServiceFailure.None, (await service.DecideAsync(d.CourseId, d.VersionId, Reviewer, new("approved", null, true))).Failure);
+        Assert.Equal(d.VersionId, (await db.Courses.AsNoTracking().SingleAsync(x => x.Id == d.CourseId)).PublishedVersionId);
+    }
 }

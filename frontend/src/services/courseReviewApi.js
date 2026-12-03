@@ -6,9 +6,12 @@ export async function listCourseReviews(status = '', signal) {
  return rows;
 }
 export const submitCourseReview = (courseId, expectedVersionId) => courseRequest(`/courses/${courseId}/review/submit`, { expectedVersionId }, 'POST');
+// The instructor disputes an AI flag: the video stays and the category admin decides before publication.
+export const requestVideoHumanReview = (courseId, assetId, screening) => courseRequest(`/courses/${courseId}/review/videos/${assetId}/human-review`, {
+ model: screening.model, findings: screening.findings.map(f => ({ time: f.time, category: f.category, reasonAr: f.reasonAr, reasonEn: f.reasonEn })) }, 'POST');
 export const createCourseRevision = (courseId, expectedVersionId) => courseRequest(`/courses/${courseId}/review/revision`, { expectedVersionId }, 'POST');
-export async function decideCourseReview(courseId, versionId, decision, comment) {
- const result = await courseRequest(`/courses/${courseId}/review/versions/${versionId}/decision`, { decision, comment }, 'POST');
+export async function decideCourseReview(courseId, versionId, decision, comment, flaggedVideosConfirmed = false) {
+ const result = await courseRequest(`/courses/${courseId}/review/versions/${versionId}/decision`, { decision, comment, ...(flaggedVideosConfirmed ? { flaggedVideosConfirmed: true } : {}) }, 'POST');
  if (decision === 'approved' && typeof window !== 'undefined') window.dispatchEvent(new Event('esham:catalog-updated'));
  return result;
 }

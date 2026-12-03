@@ -75,13 +75,13 @@ public sealed class PlatformModerationTests
         Assert.Equal(ServiceFailure.Validation, (await service.WarnAsync(d.Course, Principal(d.Reviewer), Warning(d, "one") with { Verified = false })).Failure);
         var one = await service.WarnAsync(d.Course, Principal(d.Reviewer), Warning(d, "one")); Assert.Equal(1, one.Value!.WarningNumber);
         Assert.Equal(ServiceFailure.Conflict, (await service.WarnAsync(d.Course, Principal(d.Reviewer), Warning(d, "one"))).Failure);
-        Assert.Equal(1, await db.Notifications.Where(x => x.NotificationType != "course.published").CountAsync()); Assert.False((await db.Courses.SingleAsync()).EnrollmentPaused);
+        Assert.Equal(1, await db.Notifications.Where(x => x.NotificationType != "course.published" && x.NotificationType != CourseReviewService.ReviewRequestedNotice).CountAsync()); Assert.False((await db.Courses.SingleAsync()).EnrollmentPaused);
         Assert.Equal(2, (await service.WarnAsync(d.Course, Principal(d.Reviewer), Warning(d, "two"))).Value!.WarningNumber);
         Assert.True((await db.Courses.SingleAsync()).EnrollmentPaused); Assert.Equal("active", (await db.Courses.SingleAsync()).SafetyStatus);
         Assert.Equal(3, (await service.WarnAsync(d.Course, Principal(d.General), Warning(d, "three"))).Value!.WarningNumber);
         Assert.Equal("archived", (await db.Courses.SingleAsync()).SafetyStatus); Assert.Empty(await new CourseService(db).GetPublicAsync());
         Assert.Equal(ServiceFailure.Conflict, (await service.WarnAsync(d.Course, Principal(d.General), Warning(d, "four"))).Failure);
-        Assert.Equal(3, await db.CourseWarnings.CountAsync()); Assert.Equal(3, await db.Notifications.Where(x => x.NotificationType != "course.published").CountAsync());
+        Assert.Equal(3, await db.CourseWarnings.CountAsync()); Assert.Equal(3, await db.Notifications.Where(x => x.NotificationType != "course.published" && x.NotificationType != CourseReviewService.ReviewRequestedNotice).CountAsync());
         Assert.Equal(d.Version, (await db.Courses.SingleAsync()).PublishedVersionId); Assert.Single(await db.Lessons.ToListAsync()); Assert.Empty(await db.PointTransactions.ToListAsync());
     }
     [Fact]
@@ -96,7 +96,7 @@ public sealed class PlatformModerationTests
         Assert.Equal(ServiceFailure.None, (await service.DecideAppealAsync(d.Course, appeal.Id, Principal(d.General), new("accepted", "The evidence was reviewed independently."))).Failure);
         Assert.Equal(ServiceFailure.Conflict, (await service.DecideAppealAsync(d.Course, appeal.Id, Principal(d.General), new("rejected", "Attempt to override the existing final decision."))).Failure);
         var snapshot = (await service.GetAsync(d.Course, Principal(d.Owner))).Value!; Assert.Single(snapshot.Warnings); Assert.Equal("accepted", Assert.Single(snapshot.Appeals).Status);
-        Assert.Equal(warning.Reason, snapshot.Warnings[0].Reason); Assert.Equal(2, await db.Notifications.Where(x => x.NotificationType != "course.published").CountAsync());
+        Assert.Equal(warning.Reason, snapshot.Warnings[0].Reason); Assert.Equal(2, await db.Notifications.Where(x => x.NotificationType != "course.published" && x.NotificationType != CourseReviewService.ReviewRequestedNotice).CountAsync());
         Assert.Single((await service.ListCasesAsync(Principal(d.General))).Value!); Assert.Empty((await service.ListCasesAsync(Principal(d.Outsider))).Value!);
         Assert.Equal("active", snapshot.SafetyStatus); Assert.Equal(0, (await service.ListCasesAsync(Principal(d.General))).Value![0].PendingAppeals);
     }
@@ -107,7 +107,7 @@ public sealed class PlatformModerationTests
         Assert.Equal(ServiceFailure.None, (await service.SuspendAsync(d.Course, Principal(d.Reviewer), new(d.Version, "A verified dangerous demonstration needs immediate review.", true))).Failure);
         Assert.Equal("suspended", (await db.Courses.SingleAsync()).SafetyStatus); Assert.Empty(await db.CourseWarnings.ToListAsync()); Assert.Equal(d.Version, (await db.Courses.SingleAsync()).PublishedVersionId);
         Assert.Equal(ServiceFailure.Conflict, (await service.SuspendAsync(d.Course, Principal(d.General), new(d.Version, "Another suspension must not duplicate the same state change.", true))).Failure);
-        Assert.Single(await db.Notifications.Where(x => x.NotificationType != "course.published").ToListAsync()); Assert.Empty(await db.PointTransactions.ToListAsync());
+        Assert.Single(await db.Notifications.Where(x => x.NotificationType != "course.published" && x.NotificationType != CourseReviewService.ReviewRequestedNotice).ToListAsync()); Assert.Empty(await db.PointTransactions.ToListAsync());
     }
     [Fact]
     public async Task Revoked_scope_and_locked_or_forged_accounts_cannot_mutate_and_activity_is_scoped()

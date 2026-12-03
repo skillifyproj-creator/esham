@@ -10,6 +10,40 @@ namespace esham.BLL.Services;
 public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) : ICourseReviewService
 {
     private static ServiceResult<T> Fail<T>(ServiceFailure failure, string message) => ServiceResult<T>.Fail(failure, message);
+    public const string HumanReviewPolicy = "instructor-human-review-v1";
+    private static readonly string[] AiCategories = ["blood", "burn", "fire-risk", "violence", "sexual", "offensive-language", "hate", "dangerous", "uncertain"];
+    // Lesson videos of a version (attachments and primary videos) with their lesson.
+    private async Task<List<(Guid AssetId, Guid LessonId)>> VersionVideosAsync(Guid versionId, CancellationToken ct)
+    {
+        var lessons = await db.Lessons.AsNoTracking().Where(x => x.CourseSection.CourseVersionId == versionId)
+            .Select(x => new { x.Id, x.PrimaryVideoMediaAssetId, Attached = x.Attachments.Where(a => a.MediaAsset.MediaType == "video").Select(a => a.MediaAssetId).ToList() })
+            .ToListAsync(ct);
+        return lessons.SelectMany(x => x.Attached.Concat(x.PrimaryVideoMediaAssetId is Guid p ? [p] : Array.Empty<Guid>()).Distinct().Select(a => (a, x.Id))).ToList();
+    }
+    // Videos the AI flagged and the instructor sent to a human reviewer instead of deleting them.
+    private async Task<List<FlaggedVideoResponse>> FlaggedVideosAsync(Guid versionId, CancellationToken ct)
+    {
+        var videos = await VersionVideosAsync(versionId, ct);
+        var ids = videos.Select(x => x.AssetId).Distinct().ToArray();
+        if (ids.Length == 0) return [];
+        var results = await db.ScreeningResults.AsNoTracking()
+            .Where(x => ids.Contains(x.MediaAssetId) && x.PolicyVersion == HumanReviewPolicy && x.Status == "human-review-requested")
+            .ToListAsync(ct);
+        return results.GroupBy(x => x.MediaAssetId).Select(g => g.OrderByDescending(x => x.CompletedAt).First())
+            .Select(r => new FlaggedVideoResponse(r.MediaAssetId, videos.First(v => v.AssetId == r.MediaAssetId).LessonId, r.ModelName,
+                r.CompletedAt ?? DateTimeOffset.UtcNow, r.Findings.Select(f => new AiVideoFinding(f.TimeSeconds, f.Category, f.ReasonAr, f.ReasonEn)).ToList()))
+            .OrderBy(x => x.RequestedAt).ToList();
+    }
+    // Who decides this category: its active CategoryAdmins, or every GeneralAdmin when it has none.
+    private async Task<List<string>> ReviewersAsync(Guid categoryId, string ownerUserId, CancellationToken ct)
+    {
+        var categoryAdmins = await db.CategoryAdminAssignments.AsNoTracking().Where(x => x.CategoryId == categoryId && x.IsActive
+                && db.UserRoles.Any(m => m.UserId == x.UserId && db.Roles.Any(r => r.Id == m.RoleId && r.NormalizedName == "CATEGORYADMIN")))
+            .Select(x => x.UserId).Distinct().ToListAsync(ct);
+        var reviewers = categoryAdmins.Count > 0 ? categoryAdmins : await db.UserRoles.AsNoTracking()
+            .Where(m => db.Roles.Any(r => r.Id == m.RoleId && r.NormalizedName == "GENERALADMIN")).Select(m => m.UserId).Distinct().ToListAsync(ct);
+        return reviewers.Where(x => x != ownerUserId).ToList();
+    }
     private Task<bool> Assigned(CourseActor actor, Guid categoryId, CancellationToken ct) =>
         db.CategoryAdminAssignments.AnyAsync(x => x.UserId == actor.UserId && x.CategoryId == categoryId && x.IsActive, ct);
     // Assigned CategoryAdmin decides. When a category has no active CategoryAdmin, GeneralAdmin decides instead,
@@ -72,7 +106,8 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             sections.Select(x => CurriculumService.Map(x, course.OwnerUserId)).ToList(), tasks.Select(CourseTaskService.Map).ToList(),
             await new CourseSubmissionEligibilityService(db).EvaluateAsync(version, course.OwnerUserId, course.PublishedVersionId, ct), decisions, media,
             (actor.IsCategoryAdmin || actor.IsGeneralAdmin) && course.OwnerUserId != actor.UserId && version.ReviewStatus == "pending"
-                && version.SubmittedAt != null && course.DraftVersionId == version.Id && await MayDecide(actor, version.CategoryId, ct)));
+                && version.SubmittedAt != null && course.DraftVersionId == version.Id && await MayDecide(actor, version.CategoryId, ct),
+            await FlaggedVideosAsync(version.Id, ct)));
     }
     private async Task<ServiceResult<Guid>> Change(Guid courseId, Func<Course, Task<ServiceResult<Guid>>> action, CancellationToken ct,
         CourseActor? mutationActor = null, string requiredRole = "INSTRUCTOR")
@@ -115,7 +150,7 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             return result;
         });
     }
-    private void Log(Course course, CourseVersion version, CourseActor actor, string action, string previous, string? details = null) =>
+    private AdminActivityLog Log(Course course, CourseVersion version, CourseActor actor, string action, string previous, string? details = null) =>
         db.AdminActivityLogs.Add(new()
         {
             ActorUserId = actor.UserId,
@@ -129,7 +164,7 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             PreviousState = previous,
             NewState = version.ReviewStatus,
             Details = details
-        });
+        }).Entity;
     public Task<ServiceResult<Guid>> SubmitAsync(Guid courseId, CourseActor actor, VersionActionRequest request, CancellationToken ct = default) =>
         Change(courseId, async course =>
         {
@@ -155,7 +190,24 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             var eligibility = await new CourseSubmissionEligibilityService(db).EvaluateAsync(draft, course.OwnerUserId, course.PublishedVersionId, ct);
             if (!eligibility.CanSubmit) return Fail<Guid>(ServiceFailure.Validation, "Missing submission requirements: " + string.Join(", ", eligibility.Checks.Where(x => !x.IsMet).Select(x => x.Code)));
             draft.ReviewStatus = "pending"; draft.SubmittedAt = draft.UpdatedAt = DateTimeOffset.UtcNow;
-            Log(course, draft, actor, "course.submitted", "draft");
+            var submitted = Log(course, draft, actor, "course.submitted", "draft");
+            // Tell the people who decide: the category's admins (or the general admins when it has none).
+            var flagged = (await FlaggedVideosAsync(draft.Id, ct)).Count;
+            var title = (draft.TitleAr ?? draft.TitleEn ?? "").Trim();
+            var titleEn = (draft.TitleEn ?? draft.TitleAr ?? "").Trim();
+            if (title.Length > 150) title = title[..150] + "…";
+            if (titleEn.Length > 150) titleEn = titleEn[..150] + "…";
+            var notices = new NotificationWriter(db);
+            foreach (var reviewer in await ReviewersAsync(draft.CategoryId, course.OwnerUserId, ct))
+                await notices.StageAsync(new(ModerationAccess.NoticeId(ReviewRequestedNotice, submitted.Id, reviewer), reviewer, ReviewRequestedNotice,
+                    flagged > 0 ? "دورة بانتظار مراجعتك وفيها فيديو يحتاج تأكيدك" : "دورة جديدة بانتظار مراجعتك",
+                    flagged > 0 ? "A course awaits your review with a video to confirm" : "A new course awaits your review",
+                    flagged > 0
+                        ? $"أُرسلت الدورة «{title}» للمراجعة. الذكاء الاصطناعي علّم على {flagged} فيديو وطلب المدرّب مراجعة بشرية؛ شاهده وقرّر قبل النشر."
+                        : $"أُرسلت الدورة «{title}» للمراجعة. راجعها وقرّر نشرها أو طلب تعديلات.",
+                    flagged > 0
+                        ? $"The course \"{titleEn}\" was submitted for review. AI flagged {flagged} video(s) and the instructor asked for a human check; watch and decide before publishing."
+                        : $"The course \"{titleEn}\" was submitted for review. Review it and publish or request changes."), ct);
             return ServiceResult<Guid>.Ok(draft.Id);
         }, ct, actor);
     public Task<ServiceResult<Guid>> DecideAsync(Guid courseId, Guid versionId, CourseActor actor, ReviewDecisionRequest request, CancellationToken ct = default) =>
@@ -171,6 +223,8 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             if (request.Decision is not ("approved" or "rejected" or "changes_requested")
                 || request.Comment?.Length > 4000 || request.Decision != "approved" && string.IsNullOrWhiteSpace(request.Comment))
                 return Fail<Guid>(ServiceFailure.Validation, "Choose a valid decision and provide feedback (up to 4000 characters) for rejection or requested changes.");
+            if (request.Decision == "approved" && !request.FlaggedVideosConfirmed && (await FlaggedVideosAsync(version.Id, ct)).Count > 0)
+                return Fail<Guid>(ServiceFailure.Validation, "شاهد الفيديوهات التي علّم عليها الذكاء الاصطناعي وأكّد أنها سليمة قبل النشر، أو اطلب تعديلات.\nWatch the AI-flagged videos and confirm they are acceptable before publishing, or request changes.");
             if (request.Decision == "approved")
             {
                 var eligibility = await new CourseSubmissionEligibilityService(db).EvaluateAsync(version, course.OwnerUserId, course.PublishedVersionId, ct);
@@ -205,6 +259,31 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
             Log(course, version, actor, "course." + request.Decision, "pending", request.Comment?.Trim());
             return ServiceResult<Guid>.Ok(version.Id);
         }, ct, actor, DecisionRole(actor));
+    public const string ReviewRequestedNotice = "course.review_requested";
+    public Task<ServiceResult<Guid>> RequestVideoReviewAsync(Guid courseId, Guid assetId, CourseActor actor, VideoHumanReviewRequest request, CancellationToken ct = default) =>
+        Change(courseId, async course =>
+        {
+            if (!actor.IsInstructor || course.OwnerUserId != actor.UserId) return Fail<Guid>(ServiceFailure.Forbidden, "Only the owner instructor can ask for a human review.");
+            var draft = course.DraftVersion;
+            if (draft == null || draft.ReviewStatus != "draft") return Fail<Guid>(ServiceFailure.Conflict, "Only videos in the editable draft can be sent for human review.");
+            var findings = request.Findings ?? [];
+            if (findings.Count is < 1 or > 50 || string.IsNullOrWhiteSpace(request.Model) || request.Model.Length > 200
+                || findings.Any(f => !double.IsFinite(f.Time) || f.Time < 0 || !AiCategories.Contains(f.Category) || f.ReasonAr?.Length > 600 || f.ReasonEn?.Length > 600))
+                return Fail<Guid>(ServiceFailure.Validation, "Send the AI findings (1-50, known categories, reasons up to 600 characters).");
+            if (!(await VersionVideosAsync(draft.Id, ct)).Any(x => x.AssetId == assetId))
+                return Fail<Guid>(ServiceFailure.NotFound, "This video is not part of the course draft. Save it to the lesson first.");
+            var asset = await db.MediaAssets.SingleAsync(x => x.Id == assetId, ct);
+            if (asset.OwnerUserId != actor.UserId) return Fail<Guid>(ServiceFailure.Forbidden, "Only your own video can be sent for review.");
+            var now = DateTimeOffset.UtcNow;
+            db.ScreeningResults.Add(new ScreeningResult
+            {
+                MediaAssetId = asset.Id, ContentHash = asset.ContentHash, ModelName = request.Model.Trim(), ModelVersion = "gemini-review-v2",
+                PolicyVersion = HumanReviewPolicy, Status = "human-review-requested", IsTrustedServerResult = false, StartedAt = now, CompletedAt = now,
+                Findings = findings.Select(f => new ScreeningFinding(f.Time, f.Category, null, true, f.Category == "uncertain", f.ReasonAr?.Trim(), f.ReasonEn?.Trim())).ToList(),
+            });
+            Log(course, draft, actor, "video.human_review_requested", draft.ReviewStatus, asset.Id.ToString());
+            return ServiceResult<Guid>.Ok(asset.Id);
+        }, ct, actor);
     public Task<ServiceResult<Guid>> ReviseAsync(Guid courseId, CourseActor actor, VersionActionRequest request, CancellationToken ct = default) =>
         Change(courseId, async course =>
         {

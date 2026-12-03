@@ -22,6 +22,8 @@ public static class CourseReviewEndpoints
             (await service.GetAsync(courseId, versionId, IdentityRoleFilter.Actor(ctx), ct)).ToHttp());
         group.MapPost("/submit", async (Guid courseId, VersionActionRequest request, HttpContext ctx, ICourseReviewService service, CancellationToken ct) =>
             (await service.SubmitAsync(courseId, IdentityRoleFilter.Actor(ctx), request, ct)).ToHttp());
+        group.MapPost("/videos/{assetId:guid}/human-review", async (Guid courseId, Guid assetId, VideoHumanReviewRequest request, HttpContext ctx, ICourseReviewService service, CancellationToken ct) =>
+            (await service.RequestVideoReviewAsync(courseId, assetId, IdentityRoleFilter.Actor(ctx), request, ct)).ToHttp());
         group.MapPost("/revision", async (Guid courseId, VersionActionRequest request, HttpContext ctx, ICourseReviewService service, CancellationToken ct) =>
             (await service.ReviseAsync(courseId, IdentityRoleFilter.Actor(ctx), request, ct)).ToHttp());
         group.MapPost("/versions/{versionId:guid}/decision", async (Guid courseId, Guid versionId, ReviewDecisionRequest request, HttpContext ctx, ICourseReviewService service, CancellationToken ct) =>

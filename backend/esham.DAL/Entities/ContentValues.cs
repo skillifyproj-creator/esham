@@ -8,7 +8,9 @@ public sealed record ScreeningFinding(
     string Category,
     double? Similarity = null,
     bool RequiresReview = true,
-    bool IsUncertain = false);
+    bool IsUncertain = false,
+    string? ReasonAr = null,
+    string? ReasonEn = null);
 
 public static class CourseReviewStatuses
 {
