@@ -9,6 +9,12 @@ services:
     dockerContext: .
     healthCheckPath: /health
     autoDeploy: true
+    # Rebuild only when the AI image can change; website-only commits deploy on Netlify alone.
+    buildFilter:
+      paths:
+        - ai/**
+        - render.yaml
+        - .dockerignore
     envVars:
       - key: NODE_ENV
         value: production
