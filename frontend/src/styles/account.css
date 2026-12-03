@@ -4,3 +4,6 @@
 @media(max-width:1000px){.account-content .profile-setup-grid{grid-template-columns:1fr}.account-layout{grid-template-columns:150px minmax(0,1fr)}}
 @media(max-width:700px){.account-page{padding-block:28px 50px}.account-layout{grid-template-columns:1fr}.account-tabs{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}.account-panel{padding:18px}.account-management{align-items:stretch;flex-direction:column}.account-content .interests-setup-grid{grid-template-columns:1fr}.account-heading h1{font-size:30px}}
 .account-password-input button{display:flex;align-items:center;justify-content:center;min-width:48px;cursor:pointer;flex-shrink:0}.account-password-input button svg{flex-shrink:0}
+
+/* Keep "Change password" and "Sign out all sessions" apart, side by side or wrapped. */
+.account-password > .button { margin-block-start: 12px; margin-inline-end: 12px; }
