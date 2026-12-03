@@ -18,6 +18,7 @@ export function gatewayConfig(env=process.env) {
 }
 import { identityCookie } from './identity-cookie.mjs';
 import { createCourseLoader, isGuid } from './course-context.mjs';
+import { createAccountLoader } from './account-context.mjs';
 export { identityCookie };
 // Use an existing server-owned cookie session. No keys, tokens or local profile claims from the frontend.
 export async function verifySession(cookie, sessionUrl, fetcher=fetch, {signal}={}) {
@@ -32,10 +33,11 @@ export async function verifySession(cookie, sessionUrl, fetcher=fetch, {signal}=
   const learner=profile.roles.includes('Learner'),instructor=profile.roles.includes('Instructor');
   return {id:profile.id,role:learner&&instructor?'both':instructor?'instructor':learner?'learner':'account'};
 }
-export async function createGateway({config,assistantOptions={},videoOptions={},authenticate=verifySession,loadCatalog,loadCourse}={}) {
+export async function createGateway({config,assistantOptions={},videoOptions={},authenticate=verifySession,loadCatalog,loadCourse,loadAccount}={}) {
   if(!config)config=gatewayConfig();
   loadCatalog ||= backendCatalog(config.sessionUrl);
   loadCourse ||= createCourseLoader(config.sessionUrl);
+  loadAccount ||= createAccountLoader(config.sessionUrl);
   const assistant=createAssistantServer({...assistantOptions,allowedOrigins:['http://127.0.0.1:5174']}),video=createReviewServer({...videoOptions,allowedOrigins:['http://127.0.0.1:5174']});
   const listen=server=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{server.off('error',reject);resolve(server.address().port);});});
   let assistantPort,videoPort;
@@ -125,7 +127,13 @@ export async function createGateway({config,assistantOptions={},videoOptions={},
           if(cancellation.signal.aborted)return;
           course=loaded||{unavailable:true};
         }
-        body=Buffer.from(JSON.stringify({message,language,history,document,image,query,interests,scope,exclude,level,...(course?{course}:{}),catalog:await loadCatalog()}));headers['Content-Length']=body.length;
+        // The caller's own account summary (points, enrollments, certificates, teaching), read with their session only.
+        let account;
+        if(path==='/assistant/chat'){
+          try{account=await loadAccount({cookie:req.headers.cookie,accountId:identity.id,role:identity.role,language:language==='en'?'en':'ar',signal:cancellation.signal});}catch{account=null;}
+          if(cancellation.signal.aborted)return;
+        }
+        body=Buffer.from(JSON.stringify({message,language,history,document,image,query,interests,scope,exclude,level,...(course?{course}:{}),...(account?{account}:{}),catalog:await loadCatalog()}));headers['Content-Length']=body.length;
       }else if(Number(req.headers['content-length'])>20*1024*1024)return reply(413,'screening-cloud-size');
       else if(req.headers['x-review-mode']==='async'){
         let size=0;const chunks=[];
