@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import "../../styles/esham-chatbot.css";
 import { usePreferences } from "../../context/PreferencesContext";
 import { assistantRequest, publicCatalog } from '../../services/learningAssistant';
@@ -20,7 +21,8 @@ const copy = {
     newChat: "محادثة جديدة",
     preview: "معاينة الحالات",
     intro: "مرحبًا بك! كيف أستطيع توجيهك اليوم؟",
-    description: "اسأل عن دورات إسهام، درسك الحالي، أو أي موضوع تريد تعلّمه.",
+    description: "اسأل عن استخدام موقع إسهام: الحساب، النقاط، الدورات والشهادات. لتسأل عن محتوى دورة، افتحني من داخل صفحة الدورة أو الدرس.",
+    courseDescription: "اسألني عن محتوى هذه الدورة: دروسها، مفاهيمها، أهدافها ومهامها، أو عن استخدام الموقع. لا أجيب عن الأسئلة الخارجية التي لا تخص الدورة.",
     tag: "مساعدك في التعلم والاستكشاف",
     topics: [
       "النقاط والمكافآت",
@@ -32,7 +34,13 @@ const copy = {
       ["كيف أعرف رصيد نقاطي؟", "عرض رصيد حسابك وخطوات الوصول للمحفظة"],
       ["كيف أستخدم نقاطي للتسجيل في دورة؟", "خطوات التسجيل من صفحة الدورة"],
       ["كيف أنشئ دورة؟", "دليل إنشاء محتوى تعليمي"],
-      ["اشرح لي هذا الجزء من الدرس", "تبسيط المفاهيم خطوة بخطوة"],
+      ["كيف أحصل على شهادة الدورة؟", "شروط الإكمال والشهادة"],
+    ],
+    courseSuggestions: [
+      ["لخّص لي هذه الدورة", "نظرة سريعة على محتواها"],
+      ["ما أهداف هذه الدورة؟", "ما الذي ستتعلمه"],
+      ["اشرح لي الدرس الأول", "تبسيط خطوة بخطوة"],
+      ["كيف أنفّذ مهمة الدورة؟", "إرشاد دون حلّها عنك"],
     ],
     placeholder: "اسأل مساعد إسهام الذكي...",
     attach: "إرفاق صورة أو ملف",
@@ -48,7 +56,8 @@ const copy = {
     rules: "ضوابط استبدال النقاط",
     rulesBody:
       "التسجيل في أي دورة يكلف 20 نقطة، ويكسب صاحبها 20 نقطة عن كل متعلّم يسجّل فيها. المساعد يرشدك ولا يخصم النقاط نيابة عنك.",
-    context: "المساعد العام • اسأل عن أي مجال",
+    context: "مساعد موقع إسهام • أسئلة استخدام الموقع",
+    contextCourse: "مساعد الدورة",
     contextLesson: "مساعدة في التعلّم • الدرس الحالي",
     contextAttachment: "مرفق",
     thinking: "مساعد إسهام الذكي يجهّز الإجابة...",
@@ -104,14 +113,21 @@ const copy = {
     preview: "Preview states",
     intro: "Welcome! How can I help you today?",
     description:
-      "Ask about Es’ham courses, your current lesson, or anything you want to learn.",
+      "Ask about using Es’ham: account, points, courses and certificates. To ask about a course’s content, open me from inside the course or lesson page.",
+    courseDescription: "Ask me about this course: its lessons, concepts, objectives and tasks, or about using the website. I do not answer outside questions unrelated to the course.",
     tag: "Your learning companion",
     topics: ["Points and rewards", "My learning", "Create courses", "Account"],
     suggestions: [
       ["How do I check my points?", "Find your wallet and account balance"],
       ["How do I use points for a course?", "Enroll from the course page"],
       ["How do I create a course?", "Guide to preparing course content"],
-      ["Explain this lesson concept", "Learn step by step"],
+      ["How do I get a course certificate?", "Completion and certificate rules"],
+    ],
+    courseSuggestions: [
+      ["Summarize this course", "A quick overview of its content"],
+      ["What are this course’s objectives?", "What you will learn"],
+      ["Explain the first lesson", "Step by step"],
+      ["How do I approach the course task?", "Guidance, not the answer"],
     ],
     placeholder: "Ask Es’ham Assistant...",
     attach: "Attach an image or file",
@@ -127,7 +143,8 @@ const copy = {
     rules: "Point redemption rules",
     rulesBody:
       "Every course costs 20 points to enroll; its instructor earns 20 points per learner enrollment. The assistant guides you but cannot redeem points for you.",
-    context: "General assistant • ask about anything",
+    context: "Es’ham website assistant • questions about the site",
+    contextCourse: "Course assistant",
     contextLesson: "Learning support • current lesson",
     contextAttachment: "Attachment",
     thinking: "Es’ham Assistant is preparing an answer...",
@@ -230,18 +247,32 @@ function Icon({ children }) {
     </svg>
   );
 }
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function readCourseScope(params) {
+  const enrollment = params.get('enrollment'), course = params.get('course');
+  if (enrollment && GUID.test(enrollment)) return { type: 'enrollment', id: enrollment.toLowerCase() };
+  if (course && GUID.test(course)) return { type: 'course', id: course.toLowerCase() };
+  return null;
+}
 export default function EshamChatbot() {
+  const [params] = useSearchParams();
   const { courses } = usePublicCatalog();
   const account = useAccountSession();
   if (!['authenticated', 'anonymous'].includes(account.status)) return null;
   const identity = account.session?.profile.id || 'guest';
-  return <ChatWorkspace key={`${identity}:${account.sessionGeneration}`} identity={identity} courses={courses} account={account} />;
+  // Course mode only for signed-in users; the server loads the content with the user's own session.
+  const courseScope = identity === 'guest' ? null : readCourseScope(params);
+  const scopeKey = courseScope ? `${courseScope.type}:${courseScope.id}` : 'site';
+  return <ChatWorkspace key={`${identity}:${account.sessionGeneration}:${scopeKey}`} identity={identity} courses={courses} account={account} courseScope={courseScope} scopeKey={scopeKey} />;
 }
-function ChatWorkspace({identity, courses, account}) {
+function ChatWorkspace({identity, courses, account, courseScope, scopeKey}) {
   const { language: lang, toggleLanguage } = usePreferences();
   const { balance: walletBalance } = useLearnerWallet();
 
-  const storageKey = sessionKey(identity);
+  const storageKey = sessionKey(identity) + (scopeKey === 'site' ? '' : `:${scopeKey}`);
+  const { pathname } = useLocation();
+  const knownCourse = courseScope?.type === 'course' ? courses.find(c => String(c.id).toLowerCase() === courseScope.id) : null;
+  const [courseTitle, setCourseTitle] = useState(() => knownCourse?.title?.[lang] || knownCourse?.title?.ar || '');
   const [initial] = useState(() => { try { return loadSessions(window.sessionStorage, storageKey); } catch { return []; } });
   const [sessions, setSessions] = useState(initial);
   const [sessionId, setSessionId] = useState(() => initial[0]?.id || crypto.randomUUID());
@@ -295,7 +326,8 @@ function ChatWorkspace({identity, courses, account}) {
         if(controller.signal.aborted || !scope.current())return;
       }
       const history = messages.filter(m => !m.file && m.kind !== 'error').slice(-6).map(m => ({ role: m.role, text: m.text.slice(0, 4000) }));
-      const result = await assistantRequest('/chat', { message: sent.text, language: lang, history, document, image, catalog: publicCatalog(courses) }, { signal: controller.signal, accountId: scope.accountId });
+      const result = await assistantRequest('/chat', { message: sent.text, language: lang, history, document, image, catalog: publicCatalog(courses), ...(courseScope?.type === 'enrollment' ? { enrollmentId: courseScope.id } : courseScope ? { courseId: courseScope.id } : {}) }, { signal: controller.signal, accountId: scope.accountId });
+      if (typeof result.courseTitle === 'string' && result.courseTitle.trim() && scope.current()) setCourseTitle(result.courseTitle.trim().slice(0, 200));
       if (!controller.signal.aborted && scope.current()) setMessages(prev => [...prev, { id: crypto.randomUUID(), role: 'assistant', kind: 'answer', text: result.answer, sources: result.sources, time: time(lang) }]);
     } catch (cause) {
       if (!controller.signal.aborted && scope.current()) setMessages(prev => [...prev, { id: crypto.randomUUID(), role: 'assistant', kind: 'error', source: sent, error: cause.message, time: time(lang) }]);
@@ -395,7 +427,8 @@ function ChatWorkspace({identity, courses, account}) {
         </div>
       </header>
       <div className="workspace">
-        {identity === 'guest' && <p className="guest-help-note">{lang === 'ar' ? 'يمكنك السؤال عن إسهام دون حساب. للمحادثة العامة وتحليل المرفقات، ' : 'Ask about Esham without an account. For general chat and attachment analysis, '}<a href="/login">{lang === 'ar' ? 'سجّل الدخول' : 'sign in'}</a>.</p>}
+        {identity === 'guest' && <p className="guest-help-note">{lang === 'ar' ? 'يمكنك السؤال عن إسهام دون حساب. لتسأل عن محتوى دوراتك، ' : 'Ask about Esham without an account. To ask about your courses’ content, '}<a href="/login">{lang === 'ar' ? 'سجّل الدخول' : 'sign in'}</a>{lang === 'ar' ? ' ثم افتح المساعد من داخل الدورة.' : ' and open the assistant from inside the course.'}</p>}
+        {courseScope && <p className="assistant-course-scope"><span>{w.contextCourse}: <strong>{courseTitle || (lang === 'ar' ? 'الدورة المفتوحة' : 'the open course')}</strong></span><Link to={pathname}>{lang === 'ar' ? 'أسئلة الموقع فقط' : 'Website questions only'}</Link></p>}
         {storageFailed && <p role="status">{lang === 'ar' ? 'تعذّر حفظ سجل الجلسات في هذا التبويب. المحادثة الحالية ما زالت متاحة.' : 'Session history could not be saved in this tab. Your current conversation remains available.'}</p>}
         {view === 'history' && <section className="assistant-library" aria-label={w.history}>
           <h1>{w.history}</h1><p>{lang === 'ar' ? 'آخر 20 محادثة محفوظة في هذا التبويب لهذا الحساب، حتى 100 رسالة للمحادثة. المرفقات نفسها لا تُحفظ.' : 'The latest 20 conversations are saved in this tab for this account, up to 100 messages each. Attachments themselves are not saved.'}</p>
@@ -404,16 +437,10 @@ function ChatWorkspace({identity, courses, account}) {
         </section>}
         {view === 'sources' && <section className="assistant-library" aria-label={w.sources}><h1>{w.sources}</h1><p>{lang === 'ar' ? 'المراجع المستخدمة في المحادثة المفتوحة حاليًا.' : 'References used in the currently open conversation.'}</p>{!sources.length && <p>{lang === 'ar' ? 'لم تُستخدم مراجع في هذه المحادثة بعد. الإجابات العامة قد لا تحتاج مرجعًا.' : 'No references used in this conversation yet. General answers may not require references.'}</p>}<ul>{sources.map(source => <li key={source.id}><a href={source.url} target={source.source === 'external' ? '_blank' : undefined} rel={source.source === 'external' ? 'noopener noreferrer' : undefined}><strong>{source.title}</strong><small>{source.source === 'external' ? (lang === 'ar' ? 'مرجع خارجي · Coursera' : 'External resource · Coursera') : (lang === 'ar' ? 'إسهام' : 'Esham')}</small></a></li>)}</ul></section>}
         <div hidden={view !== 'chat'}>
-        <div className="context-strip">
+        {!courseScope && <div className="context-strip">
           <span className="status-dot" />
-          {hasLesson
-            ? w.contextLesson
-            : hasCourse
-              ? w.context
-              : hasPoints
-                ? w.context
-                : w.context}
-        </div>
+          {hasLesson ? w.contextLesson : w.context}
+        </div>}
         <div
           className={"chat-grid " + (hasPoints || hasCourse ? "with-side" : "")}
         >
@@ -458,7 +485,7 @@ function ChatWorkspace({identity, courses, account}) {
                   </div>
                   <span className="eyebrow">● {w.tag}</span>
                   <h1>{w.intro}</h1>
-                  <p>{w.description}</p>
+                  <p>{courseScope ? w.courseDescription : w.description}</p>
                   <div className="topics">
                     {w.topics.map((x) => (
                       <span className="topic" key={x}>
@@ -470,7 +497,7 @@ function ChatWorkspace({identity, courses, account}) {
                     {lang === "ar" ? "جرّب أن تسأل:" : "Try asking:"}
                   </div>
                   <div className="suggestions">
-                    {w.suggestions.map(([title, subtitle], i) => (
+                    {(courseScope ? w.courseSuggestions : w.suggestions).map(([title, subtitle], i) => (
                       <button
                         className="suggestion"
                         key={title}
@@ -521,7 +548,7 @@ function ChatWorkspace({identity, courses, account}) {
                       {m.kind === "error" ? (
                         <>
                           <strong>{w.error}</strong>
-                          <p>{m.error === 'assistant-unauthorized' ? (lang === 'ar' ? 'سجّل الدخول لتحليل المرفقات واستخدام المحادثة العامة. يمكنك السؤال عن إسهام دون حساب.' : 'Sign in for attachment analysis and general chat. You can ask about Esham without an account.') : m.error?.startsWith('image-') ? (lang === 'ar' ? 'تعذّر تجهيز الصورة. جرّب صورة أصغر بصيغة JPG أو PNG أو WebP.' : 'Unable to prepare the image. Try a smaller JPG, PNG or WebP image.') : m.error?.startsWith('document-') ? (lang === 'ar' ? 'تعذّر قراءة الملف. اختر TXT أو PDF غير محمي يحتوي على نص، وليس صورًا ممسوحة، بحجم حتى 10 ميغابايت.' : 'Unable to read the document. Choose a TXT or an unprotected PDF with extractable text, not scanned images, up to 10 MB.') : m.error === "assistant-data-missing" ? (lang === "ar" ? "بيانات الدورات غير مجهزة؛ شغّل إعداد بيانات خدمة المساعد." : "Course data is not prepared. Run the assistant data setup.") : m.error === "assistant-unavailable" || m.error === "Failed to fetch" ? (lang === "ar" ? "خدمة المساعد غير متاحة حاليًا. حاول لاحقًا." : "The assistant service is unavailable. Try again later.") : w.errorBody}</p>
+                          <p>{m.error === 'assistant-unauthorized' ? (lang === 'ar' ? 'سجّل الدخول لتسأل عن محتوى دوراتك وتحلّل المرفقات. يمكنك السؤال عن إسهام دون حساب.' : 'Sign in to ask about your courses’ content and analyse attachments. You can ask about Esham without an account.') : m.error?.startsWith('image-') ? (lang === 'ar' ? 'تعذّر تجهيز الصورة. جرّب صورة أصغر بصيغة JPG أو PNG أو WebP.' : 'Unable to prepare the image. Try a smaller JPG, PNG or WebP image.') : m.error?.startsWith('document-') ? (lang === 'ar' ? 'تعذّر قراءة الملف. اختر TXT أو PDF غير محمي يحتوي على نص، وليس صورًا ممسوحة، بحجم حتى 10 ميغابايت.' : 'Unable to read the document. Choose a TXT or an unprotected PDF with extractable text, not scanned images, up to 10 MB.') : m.error === "assistant-data-missing" ? (lang === "ar" ? "بيانات الدورات غير مجهزة؛ شغّل إعداد بيانات خدمة المساعد." : "Course data is not prepared. Run the assistant data setup.") : m.error === "assistant-unavailable" || m.error === "Failed to fetch" ? (lang === "ar" ? "خدمة المساعد غير متاحة حاليًا. حاول لاحقًا." : "The assistant service is unavailable. Try again later.") : w.errorBody}</p>
                           <div className="followups">
                             <button
                               onClick={() => {

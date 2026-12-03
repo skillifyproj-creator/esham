@@ -164,6 +164,10 @@ function RouteShell() {
       ? "/instructor/assistant"
       : "/assistant";
   const isAssistantPage = pathname === assistantPath;
+  // Opening the assistant from inside a course scopes it to that course.
+  const courseMatch = pathname.match(/^\/learner\/enrollments\/([0-9a-f-]{36})(?:\/|$)/i);
+  const publicCourseMatch = pathname.match(/^\/(?:courses|learner\/courses|instructor\/courses)\/([0-9a-f-]{36})(?:\/|$)/i);
+  const assistantLink = courseMatch ? `${assistantPath}?enrollment=${courseMatch[1]}` : publicCourseMatch ? `${assistantPath}?course=${publicCourseMatch[1]}` : assistantPath;
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (isAssistantPage) delete root.dataset.platformTheme;
@@ -379,7 +383,7 @@ function RouteShell() {
       {!isAssistantPage && !isAdmin && !isCategoryAdmin && !isAuth && (
         <Link
           className="esham-assistant-launcher"
-          to={assistantPath}
+          to={assistantLink}
           aria-label={
             language === "ar"
               ? "فتح مساعد إسهام"
