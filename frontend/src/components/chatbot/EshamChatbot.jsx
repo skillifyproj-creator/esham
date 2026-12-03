@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import "../../styles/esham-chatbot.css";
 import { usePreferences } from "../../context/PreferencesContext";
-import { assistantRequest, publicCatalog } from '../../services/learningAssistant';
+import { assistantRequest, publicCatalog, wakeAssistant } from '../../services/learningAssistant';
 import { useAccountSession } from '../../context/AccountSessionContext';
 import { assistantScope } from '../../services/assistantScope';
 import { cleanSessions, loadSessions, saveSessions, sessionKey } from '../../services/assistantSessions';
@@ -255,6 +255,8 @@ export function readCourseScope(params) {
   return null;
 }
 export default function EshamChatbot() {
+  // Start the AI service while the user is still typing their first question.
+  useEffect(() => { wakeAssistant(); }, []);
   const [params] = useSearchParams();
   const { courses } = usePublicCatalog();
   const account = useAccountSession();
