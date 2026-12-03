@@ -31,7 +31,7 @@ const copy = {
       "إدارة الحساب",
     ],
     suggestions: [
-      ["كيف أعرف رصيد نقاطي؟", "عرض رصيد حسابك وخطوات الوصول للمحفظة"],
+      ["كم رصيدي من النقاط؟", "رصيدك الفعلي وآخر حركات محفظتك"],
       ["كيف أستخدم نقاطي للتسجيل في دورة؟", "خطوات التسجيل من صفحة الدورة"],
       ["كيف أنشئ دورة؟", "دليل إنشاء محتوى تعليمي"],
       ["كيف أحصل على شهادة الدورة؟", "شروط الإكمال والشهادة"],
@@ -118,7 +118,7 @@ const copy = {
     tag: "Your learning companion",
     topics: ["Points and rewards", "My learning", "Create courses", "Account"],
     suggestions: [
-      ["How do I check my points?", "Find your wallet and account balance"],
+      ["How many points do I have?", "Your actual balance and recent wallet activity"],
       ["How do I use points for a course?", "Enroll from the course page"],
       ["How do I create a course?", "Guide to preparing course content"],
       ["How do I get a course certificate?", "Completion and certificate rules"],
