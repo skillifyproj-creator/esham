@@ -17,6 +17,7 @@ function validInput(body,chat){
   if(body.document!==undefined&&(!chat||!body.document||typeof body.document.name!=='string'||body.document.name.length>160||typeof body.document.text!=='string'||!body.document.text.trim()||body.document.text.length>16000||typeof body.document.truncated!=='boolean'))return false;
   if(body.history!==undefined&&(!Array.isArray(body.history)||body.history.length>6||body.history.some(m=>!m||!['user','assistant'].includes(m.role)||typeof m.text!=='string'||m.text.length>4000)))return false;
   for(const key of ['interests','exclude'])if(body[key]!==undefined&&(!Array.isArray(body[key])||body[key].length>200||body[key].some(x=>typeof x!=='string'||x.length>200)))return false;
+  if(body.course!==undefined&&(!body.course||typeof body.course!=='object'||Array.isArray(body.course)||JSON.stringify(body.course).length>150000||(body.course.unavailable!==true&&(typeof body.course.title!=='string'||!Array.isArray(body.course.sections)))))return false;
   if(body.level!==undefined&&!['','beginner','intermediate','advanced'].includes(body.level))return false;
   if(body.catalog!==undefined&&(!Array.isArray(body.catalog)||body.catalog.length>200||body.catalog.some(c=>!c||!['string','number'].includes(typeof c.id)||!['string','object'].includes(typeof c.title)||(c.tags!==undefined&&(!Array.isArray(c.tags)||c.tags.some(t=>typeof t!=='string'))))))return false;
   return true;
