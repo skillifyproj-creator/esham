@@ -42,7 +42,7 @@ export default function InterestsSetup({ draft, update, mode = "learning" }) {
   }
   const role = copy.roles.find(item => item.id === draft.role);
   function toggle(index) { update({ [field]: selectedAreas.includes(index) ? selectedAreas.filter(id => id !== index) : [...selectedAreas, index] }); }
-  return <div className="interests-setup">
+  return <div className="interests-setup" id={`interests-setup-${mode}`}>
     <h2 className="skills-section-heading">{teaching ? s.heading : s.learningHeading}</h2>
     <div className="interests-path"><Icon name={draft.role === 'instructor' ? 'user' : draft.role === 'both' ? 'swap' : 'book'} size={18} /><span>{t.path}: {role?.title}</span></div>
     {draft.categoryReselectionRequired && <p role="status" className="interests-search-empty">{language === 'ar' ? 'اختر مجالاتك من جديد لربطها بحسابك. بقيت بيانات ملفك الأخرى محفوظة.' : 'Please reselect your categories to link them to your account. Your other profile details have been retained.'}</p>}

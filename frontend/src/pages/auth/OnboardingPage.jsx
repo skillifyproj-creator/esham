@@ -81,6 +81,16 @@ export default function OnboardingPage() {
     const invalid = current === 0 && !draft.role ? 'roleError' : current === 1 && draft.name.trim().length < 2 ? 'nameError' : current === 1 && !validUsername(draft.username) ? 'usernameError' : current === 2 && skillRequirement ? skillRequirement : current === 3 && draft.goal === null ? 'goalError' : '';
     // Name and username errors show under their own field, so focus that field instead of a top alert.
     const fieldId = { nameError: 'onboarding-name', usernameError: 'onboarding-username' }[invalid];
+    // Missing areas: bring the matching list into view instead of leaving the user at the top alert.
+    const areaMode = { interestError: 'learning', teachingError: 'teaching' }[invalid];
+    if (invalid && areaMode) {
+      setError(invalid);
+      requestAnimationFrame(() => {
+        document.getElementById(`interests-setup-${areaMode}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById(`areas-search-${areaMode}`)?.focus({ preventScroll: true });
+      });
+      return;
+    }
     if (invalid) { setError(invalid); requestAnimationFrame(() => (fieldId ? document.getElementById(fieldId) : errorRef.current)?.focus()); return; }
     if (current === 3) {
       const accountId = activeAccount.current;

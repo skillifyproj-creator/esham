@@ -113,3 +113,4 @@
 /* Step bar: the coloured line shows progress; labels sit centred under it, no number or check circle. */
 .onboarding-page .onboarding-stepper button { width: 100%; justify-content: center; text-align: center; line-height: 1.35; }
 .onboarding-page .onboarding-step-label { display: block; }
+.interests-setup { scroll-margin-top: 110px; }
