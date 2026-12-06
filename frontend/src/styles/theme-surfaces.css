@@ -71,8 +71,8 @@
   ) !important; }
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-visual-copy h2:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { color: var(--text) !important; }
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-visual-copy p:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { color: var(--text) !important; }
-:root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-error:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { color: var(--text) !important; }
-:root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-input-wrap.has-error:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { border-color: var(--border) !important; }
+:root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-error:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { color: #FF8A94 !important; }
+:root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-page .auth-input-wrap.has-error:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { border-color: #FF8A94 !important; }
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-google-button:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { border: 1px solid var(--border) !important; background: var(--surface) !important; color: var(--text) !important; }
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-divider:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)) { color: var(--text-muted,var(--text)) !important; }
 :root[data-platform-theme="enabled"][data-theme="dark"]:not(:has(.esham-chatbot)) .auth-divider:before:not(:where(.esham-assistant-launcher,.esham-assistant-launcher *)),

@@ -91,7 +91,7 @@ export default function SignupPage() {
       setBusy(true); setRequestError('');
       let registered;
       try { registered = await accountRequest('/auth/register', { name: values.name.trim(), email: values.email.trim(), password: values.password }); if (!registered?.profile?.id) throw { code: 'response' }; if (!registered.verificationRequired) await sessionState.refresh(); }
-      catch (error) { setRequestError(accountError(error, language)); setBusy(false); return; }
+      catch (error) { setRequestError(error); setBusy(false); return; }
       setBusy(false);
       // New accounts confirm their email with the 6-digit code before getting a session.
       if (registered.verificationRequired) navigate('/verify-email', { state: { email: values.email.trim() } });
@@ -240,7 +240,7 @@ export default function SignupPage() {
               );
             })}
 
-            {requestError && <AuthAlert>{requestError}</AuthAlert>}
+            {requestError && <AuthAlert>{accountError(requestError, language)}</AuthAlert>}
             <button className="auth-submit" type="submit" disabled={busy} aria-busy={busy}>
               {t.submit}
             </button>

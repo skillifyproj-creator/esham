@@ -118,7 +118,7 @@ export default function OnboardingPage() {
         <div className="onboarding-navigation">
           <div className="onboarding-actions">
             {current > 0 && <button type="button" className="onboarding-back" onClick={() => move(steps[current - 1])}>{t.back}</button>}
-            <button className="onboarding-next" type="submit" disabled={busy || (current >= 2 && (catalog.loading || Boolean(catalog.error)))} aria-busy={busy}>{current === 3 ? t.finish : t.next}<span aria-hidden="true">{language === 'ar' ? '←' : '→'}</span></button>
+            <button className="onboarding-next" type="submit" disabled={busy || (current === 0 && !draft.role) || (current >= 2 && (catalog.loading || Boolean(catalog.error)))} aria-busy={busy}>{current === 3 ? t.finish : t.next}<span aria-hidden="true">{language === 'ar' ? '←' : '→'}</span></button>
           </div>
           {error && !["nameError", "usernameError"].includes(error) && <p ref={errorRef} tabIndex={-1} role="alert" className="onboarding-error">{error === "teachingError" ? teachingSkillsCopy[language].required : t[error] || profileSetupCopy[language][error] || error}</p>}
         </div>
@@ -129,6 +129,7 @@ export default function OnboardingPage() {
           <h2>{role.title}</h2><p id={`role-${role.id}-description`}>{role.description}</p><span className="onboarding-benefit">{role.benefit}</span>
           <div className="onboarding-card-bottom"><span>{draft.role === role.id ? t.selected : t.select}</span><span className="onboarding-radio-mark" aria-hidden="true">{draft.role === role.id ? '✓' : ''}</span></div>
         </label>)}</fieldset>}
+        {current === 0 && draft.role && <div className="onboarding-clear-row"><button type="button" className="onboarding-clear-choice" onClick={() => update({ role: '', goal: null })}>{language === 'ar' ? 'إلغاء الاختيار' : 'Remove choice'}</button></div>}
         {current === 0 && <aside className="onboarding-note"><span aria-hidden="true">ⓘ</span><p>{t.note}</p></aside>}
         {current === 1 && <ProfileSetup draft={draft} update={update} error={error} photo={photo} setPhoto={setPhoto} />}
         {current === 2 && <>{draft.role !== "instructor" && <InterestsSetup key="learning" mode="learning" draft={draft} update={update} />}{draft.role !== "learner" && <InterestsSetup key="teaching" mode="teaching" draft={draft} update={update} />}</>}

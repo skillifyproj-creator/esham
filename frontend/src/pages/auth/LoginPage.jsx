@@ -77,7 +77,7 @@ export default function LoginPage() {
     if (firstError || busy) return;
     setBusy(true); setRequestError('');
     try { await accountRequest('/auth/login', { email: values.email.trim(), password: values.password }); const session = await sessionState.refresh(); setValues({ email: '', password: '' }); navigate(accountDestination(session)); }
-    catch (error) { if (error?.code === 'email-unconfirmed') { navigate('/verify-email', { state: { email: values.email.trim(), fromLogin: true } }); return; } setRequestError(accountError(error, language)); } finally { setBusy(false); }
+    catch (error) { if (error?.code === 'email-unconfirmed') { navigate('/verify-email', { state: { email: values.email.trim(), fromLogin: true } }); return; } setRequestError(error); } finally { setBusy(false); }
   }
 
   return (
@@ -197,7 +197,7 @@ export default function LoginPage() {
 
             <Link className="auth-forgot" to="/forgot-password">{t.forgot}</Link>
 
-            {requestError && <AuthAlert>{requestError}</AuthAlert>}
+            {requestError && <AuthAlert>{accountError(requestError, language)}</AuthAlert>}
             <button className="auth-submit" type="submit" disabled={busy} aria-busy={busy}>
               {busy ? (language === 'ar' ? 'جاري تسجيل الدخول…' : 'Signing in…') : t.submit}
             </button>

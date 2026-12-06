@@ -41,7 +41,7 @@ export default function ResetPasswordPage() {
     if (Object.keys(next).length || busy) return;
     setBusy(true); setRequestError('');
     try { const token = recoveryToken.current; if (!token) throw new AccountApiError('token'); await accountRequest('/auth/reset-password', { token, password: values.password }); recoveryToken.current=null;setValues({ password: '', confirm: '' }); setReady(true); }
-    catch (error) { setRequestError(accountError(error, language)); } finally { setBusy(false); }
+    catch (error) { setRequestError(error); } finally { setBusy(false); }
   }
   return <RecoveryLayout title={t.resetTitle} intro={t.resetIntro}>
     <form onSubmit={submit} noValidate>
@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
           <small>{t.optional}</small>
         </div>}
       </div>)}
-      {requestError && <AuthAlert>{requestError}</AuthAlert>}
+      {requestError && <AuthAlert>{accountError(requestError, language)}</AuthAlert>}
       <button type="submit" className="auth-submit" disabled={busy} aria-busy={busy}>{t.resetSubmit}<span aria-hidden="true">{language === 'ar' ? '←' : '→'}</span></button>
       {ready && <p className="auth-status" role="status">{t.resetReady}</p>}
     </form>
