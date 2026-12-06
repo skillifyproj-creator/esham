@@ -68,7 +68,7 @@ export default function VerifyEmailPage() {
       navigate(accountDestination(session));
     } catch (error) {
       // 429 here means the account was locked after repeated wrong codes (or the rate limit).
-      setRequestError(error?.status === 429 ? t.locked : accountError(error, language));
+      setRequestError(error);
       setCode(''); codeInput.current?.focus();
     } finally { setBusy(false); }
   }
@@ -78,7 +78,7 @@ export default function VerifyEmailPage() {
     if (wait > 0 || busy) return;
     setRequestError(''); setStatus('');
     try { await accountRequest('/auth/resend-verification', { email: email.trim() }); setStatus(t.resent); setWait(RESEND_SECONDS); }
-    catch (error) { setRequestError(accountError(error, language)); }
+    catch (error) { setRequestError(error); }
   }
 
   return <RecoveryLayout title={t.title} intro={location.state?.fromLogin ? t.fromLogin : t.intro}>
@@ -102,7 +102,7 @@ export default function VerifyEmailPage() {
         </div>
         {errors.code ? <p className="auth-error" id="verify-code-error">{t.codeError}</p> : <small id="verify-code-hint">{t.codeHint}</small>}
       </div>
-      {requestError && <AuthAlert>{requestError}</AuthAlert>}
+      {requestError && <AuthAlert>{requestError?.status === 429 ? t.locked : accountError(requestError, language)}</AuthAlert>}
       <button className="auth-submit" type="submit" disabled={busy} aria-busy={busy}>{t.submit}<span aria-hidden="true">{language === 'ar' ? '←' : '→'}</span></button>
       <p className="auth-existing" style={{ marginTop: '1rem', textAlign: 'center' }}>
         {wait > 0 ? <span>{t.resendIn(wait)}</span> : <button type="button" className="auth-link-button" onClick={resend} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', fontWeight: 700 }}>{t.resend}</button>}

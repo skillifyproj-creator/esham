@@ -26,7 +26,8 @@ async function performAccountRequest(path, body, { method = 'POST', base = apiBa
       const specific = serverReason(path, response.status, problem);
       throw new AccountApiError(specific || (response.status === 401 ? 'unauthorized' : response.status === 403 ? 'forbidden' : response.status === 429 ? 'rate-limit' : 'request'), response.status);
     }
-    if (response.status === 204) return null;
+    // 202/204 (e.g. resend-verification) carry no body.
+    if (response.status === 202 || response.status === 204) return null;
     try { return await response.json(); } catch { throw new AccountApiError('response'); }
   } catch (error) {
     if (error instanceof AccountApiError) throw error;
