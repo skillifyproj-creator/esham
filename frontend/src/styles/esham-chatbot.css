@@ -486,6 +486,16 @@
     flex-direction: row-reverse;
   }
 
+  /* While an answer is loading, keep the short bubble right beside the robot icon. */
+  & .message.assistant:has(.bubble.loading) {
+    width: auto;
+  }
+
+  & .message.assistant:has(.bubble.loading) .message-content {
+    flex: none;
+    align-items: flex-end;
+  }
+
   & .message-content {
     min-width: 0;
     flex: 1;
