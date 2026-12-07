@@ -5,6 +5,7 @@ import { useLearnerTasks } from '../../context/LearnerTasksContext';
 import { usePreferences } from '../../context/PreferencesContext';
 import { taskList,attemptHistory,attemptDetail,createAttempt,mutateAttempt,uploadAttemptFile,submissionFileUrl,submissionMessage } from '../../services/learnerSubmissionsApi';
 import '../../styles/learner.css';
+import PageLoader from '../../components/shared/PageLoader';
 export default function LearnerTasksPage(){
   const {enrollmentId,taskId,submissionId}=useParams(),account=useAccountSession(),{language}=usePreferences(),list=useLearnerTasks();
   const accountId=account.status==='authenticated'?account.session.profile.id:null,key=`${accountId}:${enrollmentId}:${taskId}:${submissionId}`;
@@ -33,6 +34,7 @@ export default function LearnerTasksPage(){
     {list.loading&&<p role="status">{t('جارٍ التحميل…','Loading…')}</p>}{Object.values(list.errors).map((e,i)=><p role="alert" key={i}>{submissionMessage(e,language)}</p>)}
     <section className="learner-task-list">{list.tasks.map(task=><article className="learner-panel learner-task" key={`${task.enrollmentId}:${task.id}`}><h2>{title(task)}</h2><p>{task.isApproved?t('معتمدة','Approved'):task.isOptional?t('اختيارية','Optional'):t('لم تُعتمد بعد','Not yet approved')}</p><Link className="button" to={`/learner/enrollments/${task.enrollmentId}/tasks/${task.id}`}>{t('عرض المهمة','View task')}</Link></article>)}</section>
     {!list.loading&&!list.tasks.length&&<p>{t('لا توجد مهام متاحة في صفحة دوراتي الحالية.','No available tasks on the current My Courses page.')}</p>}</div></main>;
+  if(!visible&&!error)return <PageLoader/>;
   if(!visible)return <main className="container section"><h1>{t('المهمة والتسليم','Task and submission')}</h1>{error?<p role="alert">{submissionMessage(error,language)}</p>:<p role="status">{t('جارٍ التحميل…','Loading…')}</p>}<button className="button" onClick={()=>reload(n=>n+1)}>{t('تحديث','Reload')}</button></main>;
   const task=visible.task,enabled=visible.tasks.mutationsEnabled,editable=enabled&&attempt?.canEdit&&attempt.courseVersionId===visible.tasks.availableCourseVersionId;
   const status={inProgress:t('قيد التنفيذ','In progress'),awaitingReview:t('بانتظار المراجعة','Awaiting review'),approved:t('معتمدة','Approved'),rejected:t('مرفوضة؛ أنشئ محاولة جديدة','Rejected; create a new attempt')};

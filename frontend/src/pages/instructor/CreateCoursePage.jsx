@@ -12,6 +12,7 @@ import "../../styles/instructor-create-course.css";
 import { courseRequest, courseCoverUrl } from '../../services/curriculumApi';
 import { uploadCourseCover, changedCourseDraftFields } from '../../services/courseCoverApi';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function CreateCoursePage() {
   const { language } = usePreferences();
   const c = instructorCopy[language];
@@ -160,7 +161,7 @@ export default function CreateCoursePage() {
   const saveDraft = persistCourse;
   const continueToCurriculum = persistCourse;
 
-  if (loading) return <section className="container instructor-detail-page" role="status">{language === 'ar' ? 'جارٍ التحميل…' : 'Loading course…'}</section>;
+  if (loading) return <PageLoader />;
   if (isEditMode && !editCourse) return <section className="container instructor-detail-page"><p role="alert">{saveStatus || 'Course not found'}</p><Link to="/instructor/courses">Back to my courses</Link></section>;
   return (<section className="instructor-create-course-page">
       <div className="container">

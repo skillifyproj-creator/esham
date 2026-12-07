@@ -19,6 +19,7 @@ import Icon from '../../components/Icon';
 import Modal from '../../components/Modal';
 import '../../styles/onboarding.css';
 
+import PageLoader from '../../components/shared/PageLoader';
 const steps = ['role', 'profile', 'interests', 'goals'];
 const storageKey = 'esham-onboarding-draft-v1';
 const emptyDraft = { role: '', name: '', username: '', bio: '', learningCategoryIds: [], teachingCategoryIds: [], customSkills: [], goal: null };
@@ -110,9 +111,10 @@ export default function OnboardingPage() {
     }
     move(steps[current + 1] || 'complete');
   }
+  if (sessionState.status === 'loading') return <PageLoader />;
   if (sessionState.status !== 'authenticated') return <main className="section container empty-state"><p role="status">{sessionState.status === 'loading' ? (language === 'ar' ? 'جارٍ تحميل الحساب…' : 'Loading account…') : (language === 'ar' ? 'سجّل الدخول لمتابعة إعداد حسابك.' : 'Sign in to continue account setup.')}</p>{sessionState.error && <p role="alert">{accountError(sessionState.error, language)}</p>}<Link className="button" to="/login">{language === 'ar' ? 'تسجيل الدخول' : 'Sign in'}</Link><button type="button" onClick={() => sessionState.refresh().catch(() => {})}>{language === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button></main>;
   if (current < 0 && !complete) return <main className="section container empty-state"><h1>{t.title}</h1><Link className="button" to="/onboarding/role">{t.label}</Link></main>;
-  if (catalog.loading && (current >= 2 || complete)) return <main className="section container empty-state"><p role="status">{language === 'ar' ? 'جارٍ تحميل المجالات…' : 'Loading categories…'}</p></main>;
+  if (catalog.loading && (current >= 2 || complete)) return <PageLoader />;
   const firstIncomplete = !draft.role ? 0 : draft.name.trim().length < 2 || !validUsername(draft.username) ? 1 : skillRequirement ? 2 : draft.goal === null ? 3 : 4;
   if ((complete ? 4 : current) > firstIncomplete) return <Navigate to={`/onboarding/${steps[firstIncomplete]}`} replace />;
   const goalCopy = getOnboardingGoals(language, draft.role);

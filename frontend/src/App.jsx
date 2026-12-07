@@ -81,6 +81,7 @@ import "./styles/role-navigation.css";
 import "./styles/instructor-details.css";
 import "./styles/page-polish.css";
 
+import PageLoader from './components/shared/PageLoader';
 const LearnerDashboard = lazy(() => import("./pages/learner/LearnerDashboard"));
 const LearnerCoursesPage = lazy(() => import("./pages/learner/LearnerCoursesPage"));
 const LearnerLessonPage = lazy(() => import("./pages/learner/LearnerLessonPage"));
@@ -184,7 +185,7 @@ function RouteShell() {
       {/* Public Header only */}
       {!isHome && !isInstructor && !isLearner && !isAdmin && !isCategoryAdmin && !isAuth && !isAssistantPage && <Header />}
 
-      <PageErrorBoundary><Suspense fallback={<main className="section container" role="status">{language === "ar" ? "جاري تحميل الصفحة…" : "Loading page…"}</main>}>
+      <PageErrorBoundary><Suspense fallback={<PageLoader />}>
       <Routes><Route path="/certificates/verify/:code" element={<CertificateVerificationPage/>}/>
         <Route path="/admin" element={<SuperAdminRoutes />}>
           <Route element={<SuperAdminLayout />}>

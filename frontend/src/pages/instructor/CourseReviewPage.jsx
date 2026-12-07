@@ -17,6 +17,7 @@ import { localized } from '../../data/courseReadiness';
 import { pointsPolicy } from '../../data/pointsPolicy';
 import '../../styles/instructor.css';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function CourseReviewPage() {
   const { courseId } = useParams();
   const submitting = useRef(false), submitButton = useRef(null);
@@ -59,6 +60,7 @@ export default function CourseReviewPage() {
     catch (error) { setFailed(true); setMessage(error.message); refresh(x => x + 1); }
     finally { setBusy(false); }
   }
+  if (!data && !loadError) return <PageLoader />;
   if (!data) return <main className="container section"><p role={loadError ? 'alert' : 'status'}>{loadError || (ar ? '\u062c\u0627\u0631\u064d \u0627\u0644\u062a\u062d\u0645\u064a\u0644' : 'Loading course review...')}</p><Link to={`/instructor/courses/${courseId}/curriculum`}>{ar ? '\u0627\u0644\u0639\u0648\u062f\u0629' : 'Back'}</Link></main>;
   const category = categories.find(item => item.id === data.course.draft.categoryId);
   const workspace = { course: { ...mapCourse(data.course), image: data.coverUrl, objectives: data.course.draft.objectives, level: data.course.draft.level,

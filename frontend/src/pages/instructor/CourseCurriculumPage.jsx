@@ -13,6 +13,7 @@ import instructorCopy from "../../i18n/instructorCopy";
 import "../../styles/instructor.css";
 import "../../styles/curriculum-editor.css";
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function CourseCurriculumPage() {
   const { language } = usePreferences();
   const c = instructorCopy[language];
@@ -177,7 +178,7 @@ export default function CourseCurriculumPage() {
   };
 
   if (!courseId) return <Navigate to="/instructor/courses/new" replace />;
-  if (loading) return <section className="container instructor-detail-page" role="status">{language === 'ar' ? 'جارٍ التحميل…' : 'Loading curriculum…'}</section>;
+  if (loading) return <PageLoader />;
   if (!course) return <section className="container instructor-detail-page"><p role="alert">{saveError || 'Course not found'}</p><Link to="/instructor/courses">{language === 'ar' ? 'العودة إلى دوراتي' : 'Back to my courses'}</Link></section>;
   return (<section className="instructor-curriculum-page instructor-detail-page">
       <div className="container">

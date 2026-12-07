@@ -10,6 +10,7 @@ import ReportCourseButton from '../../components/learner/ReportCourseButton';
 import '../../styles/community.css';
 import '../../styles/learner.css';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function LearnerLessonPage() {
   const { enrollmentId, courseId } = useParams(), [params, setParams] = useSearchParams();
   const session = useAccountSession(), financial = useLearner(), { language } = usePreferences();
@@ -82,6 +83,7 @@ export default function LearnerLessonPage() {
   }, [identity, current?.lessonId]);
   if (courseId && legacy) return <Navigate replace to={`/learner/enrollments/${legacy}/learn${params.size ? '?' + params.toString() : ''}`} />;
   if (!accountId) return <main className="container section"><h1>{t('محتوى التعلم', 'Learning content')}</h1><p>{t('سجّل الدخول للتعلّم.', 'Sign in to learn.')}</p></main>;
+  if ((!id || !visible) && !error) return <PageLoader />;
   if (!id || !visible) return <main className="container section">{error ? <p role="alert">{learningMessage(error, language)}</p> : <p role="status">{t('جارٍ تحميل المحتوى…', 'Loading learning content…')}</p>}<button className="button" onClick={() => reload(x => x + 1)}>{t('إعادة المحاولة', 'Retry')}</button></main>;
   const lessons = visible.sections.flatMap(s => s.lessons), index = lessons.findIndex(l => l.id === selected);
   const title = x => language === 'ar' ? x.titleAr || x.titleEn : x.titleEn || x.titleAr;
