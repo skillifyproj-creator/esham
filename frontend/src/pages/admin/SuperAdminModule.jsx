@@ -19,6 +19,7 @@ import {usePreferences} from '../../context/PreferencesContext';
 import {translateAdminText} from '../../i18n/adminCopy';
 import AdminText from '../../components/admin/AdminText';
 import AdminDate from '../../components/admin/AdminDate';
+import PageLoader from '../../components/shared/PageLoader';
 const C=createContext(null),useData=()=>useContext(C),nav=[['/admin','dashboard','grid'],['/admin/admins','admins','users'],['/admin/users','users','user'],['/admin/courses','courses','book'],['/admin/categories','categories','tag'],['/admin/reports','reports','chart'],['/admin/announcements','announcements','megaphone'],['/admin/notifications','notifications','bell'],['/admin/activity','activity','history'],['/admin/moderation','moderation','shield']];
 const date=v=>v?new Date(v).toLocaleDateString('ar',{year:'numeric',month:'short',day:'numeric'}):'—',statusLabel={active:'نشط',inactive:'معطّل',published:'منشور',pending:'قيد المراجعة',rejected:'مرفوض',draft:'مسودة'},roleLabel={learner:'متعلم',instructor:'مدرب',both:'متعلم ومدرب',super_admin:'Super Admin',category_admin:'Category Admin'};
 function Provider(){
@@ -30,7 +31,7 @@ function Provider(){
  const value={...current,overview:current.data?.overview,categories:(current.data?.categories||[]).map(x=>({...x,name:language==='ar'?x.nameAr:x.nameEn,status:x.isActive?'active':'inactive'})),admins:current.data?.admins||[],activity:current.data?.activity||[],reload:()=>refresh(n=>n+1)};
  return <C.Provider value={value}><Outlet/></C.Provider>;
 }
-function DataStatus(){const d=useData(),{language}=usePreferences();return <section className="sa-panel"><p role={d.error?'alert':'status'}>{d.error||(language==='ar'?'جارٍ تحميل بيانات الخادم…':'Loading server data…')}</p>{d.error&&<button className="sa-button" onClick={d.reload}>{language==='ar'?'إعادة المحاولة':'Retry'}</button>}</section>}
+function DataStatus(){const d=useData(),{language}=usePreferences();if(!d.error)return <PageLoader/>;return <section className="sa-panel"><p role={d.error?'alert':'status'}>{d.error||(language==='ar'?'جارٍ تحميل بيانات الخادم…':'Loading server data…')}</p>{d.error&&<button className="sa-button" onClick={d.reload}>{language==='ar'?'إعادة المحاولة':'Retry'}</button>}</section>}
 export function SuperAdminRoutes(){
  const account=useAccountSession(),{language}=usePreferences();
  if(account.status==='anonymous')return <Navigate to="/login" replace/>;

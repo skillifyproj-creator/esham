@@ -7,6 +7,7 @@ import { loadCertificates, loadCertificate, certificatePdfData, certificateStatu
 import { createCertificatePdf, downloadBlob } from '../../services/certificatePdf';
 import logo from '../../assets/esham-logo.png';
 import '../../styles/certificates.css';
+import PageLoader from '../../components/shared/PageLoader';
 export default function LearnerCertificatesPage(){
  const account=useAccountSession(),{language}=usePreferences(),{certificateId,courseId}=useParams();
  const id=account.status==='authenticated'?account.session.profile.id:null;
@@ -31,7 +32,7 @@ export default function LearnerCertificatesPage(){
  }
  if(!id && account.status!=="loading")return <main className="container section"><h1>{t('شهاداتي','My certificates')}</h1><p>{t('سجل الدخول لعرض شهاداتك.','Sign in to view your certificates.')}</p><Link to="/login">{t('تسجيل الدخول','Sign in')}</Link></main>;
  return <main className="learner-dashboard certificate-page"><div className="container"><div className="certificate-tools"><h1>{t('شهاداتي','My certificates')}</h1><p>{t('شهادات الإكمال الصادرة والمسجلة في المنصة.','Completion certificates issued and recorded by the platform.')}</p><Link to="/learner/courses">{t('العودة إلى دوراتي','Back to My Courses')}</Link></div>
- {!visible?<p role="status">{t('جارٍ تحميل الشهادات…','Loading certificates…')}</p>:visible.error?<p role="alert">{t('تعذر تحميل الشهادات.','Unable to load certificates.')} <button onClick={()=>reload(x=>x+1)}>{t('إعادة المحاولة','Retry')}</button></p>:c?<>
+ {!visible?<PageLoader/>:visible.error?<p role="alert">{t('تعذر تحميل الشهادات.','Unable to load certificates.')} <button onClick={()=>reload(x=>x+1)}>{t('إعادة المحاولة','Retry')}</button></p>:c?<>
  <div className="certificate-tools account-actions"><label>{t('لغة الشهادة','Certificate language')}<select aria-label="Certificate language" value={pdfLanguage} disabled={visible.busy} onChange={e=>setPdfLanguage(e.target.value)}><option value="ar">العربية</option><option value="en">English</option></select></label>
  <button className="button" disabled={c.status!=='issued'||visible.busy} onClick={download}>{visible.busy?t('جارٍ تجهيز PDF…','Generating PDF…'):t('تحميل الشهادة PDF','Download certificate PDF')}</button><Link to="/learner/certificates">{t('كل الشهادات','All certificates')}</Link>{visible.pdfError&&<p role="alert">{t('تعذر تجهيز الشهادة. حاول مجددًا.','Unable to prepare the certificate. Retry.')}</p>}</div>
  <article className="esham-certificate" dir={pdfLanguage==='ar'?'rtl':'ltr'}><ThemeLogo alt="Esham"/><p className="certificate-eyebrow">ESHAM</p><h2>{ct('شهادة إكمال دورة','Certificate of completion')}</h2><p>{ct('تُقدم إلى','Presented to')}</p><h3>{c.learnerNameSnapshot}</h3><p>{ct('لإتمام متطلبات الدورة','For completing the requirements of')}</p><h4>{pdfLanguage==='ar'?c.courseTitleSnapshotAr||c.courseTitleSnapshotEn:c.courseTitleSnapshotEn||c.courseTitleSnapshotAr}</h4><p>{c.instructorNameSnapshot}</p><p>{formatCertificateDate(c.issuedAt,pdfLanguage)}</p><p dir="ltr">{c.verificationCode}</p><strong>{certificateStatusLabel(c.status,pdfLanguage)}</strong><Link to={`/certificates/verify/${c.verificationCode}`}>{ct('التحقق من الشهادة','Verify certificate')}</Link></article></>:

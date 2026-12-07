@@ -1,14 +1,14 @@
 import { Link } from 'react-router';
 import { usePreferences } from '../../context/PreferencesContext';
 
+import PageLoader from './PageLoader';
 // Shown by account-gated areas until the server session is authenticated.
 // Only a real 'loading' state shows the checking message; unconfigured or failed
 // sessions explain the problem instead of waiting forever.
 export default function AccountGateStatus({ account }) {
   const { language } = usePreferences();
   const ar = language === 'ar';
-  if (account.status === 'loading')
-    return <p role="status">{ar ? 'جارٍ التحقق من الحساب…' : 'Checking account…'}</p>;
+  if (account.status === 'loading') return <PageLoader />;
   const message = account.status === 'unconfigured'
     ? (ar ? 'خدمة الحسابات غير متاحة حاليًا.' : 'The account service is currently unavailable.')
     : (ar ? 'تعذّر الاتصال بخدمة الحسابات. حاول مجددًا.' : 'Unable to reach the account service. Please try again.');

@@ -8,6 +8,7 @@ import { usePreferences } from "../../context/PreferencesContext";
 
 import instructorCopy from "../../i18n/instructorCopy";
 
+import PageLoader from '../../components/shared/PageLoader';
 const periodValues = ["7d", "30d", "3m", "all"];
 
 export default function InstructorPerformancePage() {
@@ -34,6 +35,7 @@ export default function InstructorPerformancePage() {
       ? Math.round((learners.completed / learners.enrolled) * 100)
       : 0;
 
+  if (loading && !error) return <PageLoader />;
   if (loading || error) return <main className="container instructor-detail-page"><h1>{courseId ? t.titleCourse : t.titleGeneral}</h1><p role={error ? 'alert' : 'status'}>{error || (language === 'ar' ? 'جارٍ التحميل…' : 'Loading…')}</p></main>;
   return (<div className="instructor-performance-page instructor-detail-page">
       <div className="container">

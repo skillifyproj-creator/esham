@@ -6,6 +6,7 @@ import { loadCourseReview } from '../../services/courseReviewApi';
 import { courseRequest, mapCourse, mapSection } from '../../services/curriculumApi';
 import { pointsPolicy } from '../../data/pointsPolicy';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function InstructorCoursePreviewPage() {
   const { courseId } = useParams();
   const { language } = usePreferences();
@@ -19,7 +20,7 @@ export default function InstructorCoursePreviewPage() {
     return () => controller.abort();
   }, [courseId]);
   const t = (ar, en) => language === 'ar' ? ar : en;
-  if (!workspace && !error) return <main className="container section"><p role="status">{t('جارٍ تحميل الدورة…', 'Loading course…')}</p></main>;
+  if (!workspace && !error) return <PageLoader />;
   if (!workspace) return <main className="container section"><h1>{t('الدورة غير موجودة', 'Course not found')}</h1><Link to="/instructor/courses">{t('دوراتي', 'My courses')}</Link></main>;
   const { course, sections } = workspace;
   return <main className="container section instructor-detail-page"><Link to="/instructor/courses">{t('العودة إلى دوراتي', 'Back to my courses')}</Link><h1>{localized(course.title, language)}</h1><p>{localized(course.description, language)}</p><p>{t(`تكلفة التسجيل: ${pointsPolicy.enrollmentCost} نقطة · تكسب ${pointsPolicy.instructorEnrollmentReward} نقطة عن كل تسجيل.`, `Enrollment: ${pointsPolicy.enrollmentCost} points · Earn ${pointsPolicy.instructorEnrollmentReward} points per enrollment.`)}</p>

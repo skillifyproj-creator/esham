@@ -9,6 +9,7 @@ import { instructorLessonText } from "../../i18n/instructorLessonCopy";
 import Icon from "../../components/Icon";
 import { usePreferences } from "../../context/PreferencesContext";
 import "../../styles/curriculum-editor.css";
+import PageLoader from '../../components/shared/PageLoader';
 export default function EditLessonPage() {
   const { courseId, sectionId, lessonId } = useParams();
   const [workspace, setWorkspace] = useState(null);
@@ -23,6 +24,7 @@ export default function EditLessonPage() {
       .catch(error => { if (!controller.signal.aborted) setError(error.message); });
     return () => controller.abort();
   }, [courseId, sectionId, lessonId]);
+  if (!workspace && !error) return <PageLoader />;
   if (!workspace) return <div className="container instructor-detail-page"><p role={error ? 'alert' : 'status'}>{error || 'Loading lesson…'}</p><Link to={`/instructor/courses/${courseId}/curriculum`}>Back to curriculum</Link></div>;
   return <LessonEditor key={`${courseId}:${sectionId}:${lessonId}`} workspace={workspace} />;
 }

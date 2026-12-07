@@ -16,6 +16,13 @@ test('assistant scope rejects delayed responses across logout and A to B to A sw
  assert.ok(scope.current());live={accountId:'B',generation:2};assert.equal(scope.current(),false);
  live={accountId:'A',generation:3};assert.equal(scope.current(),false);live={accountId:null,generation:4};assert.equal(scope.current(),false);
 });
+test('assistant requests announce guest until onboarding is finished, matching the gateway',()=>{
+ const live=()=>({accountId:'A',generation:1});
+ const pending=assistantScope({session:{profile:{id:'A'},onboardingRequired:true},sessionGeneration:1,getSessionIdentity:live});
+ assert.equal(pending.accountId,'guest');assert.ok(pending.current());
+ assert.equal(assistantScope({session:{profile:{id:'A'},onboardingRequired:false},sessionGeneration:1,getSessionIdentity:live}).accountId,'A');
+ assert.equal(assistantScope({session:null,sessionGeneration:1,getSessionIdentity:()=>({accountId:null,generation:1})}).accountId,'guest');
+});
 test('recommendation exclusions enumerate all owned pages and fail closed when bounded coverage is incomplete',async()=>{
  const calls=[];const load=async(id,page)=>{assert.equal(id,'A');calls.push(page);return {items:[{courseId:guid(page+1)}],pageSize:1,totalCount:3};};
  assert.deepEqual(await ownedRecommendationExclusions('A',guid(1),load),[guid(1),guid(2),guid(3),guid(4)]);assert.deepEqual(calls,[1,2,3]);
@@ -29,4 +36,31 @@ test('AI requests bind the originating account, include cookies and preserve can
  }});
  await assert.rejects(()=>assistantRequest('/chat',{}, {base:'/ai/assistant',fetcher:async()=>new Response(JSON.stringify({error:'assistant-account-changed'}),{status:409})}),/account-changed/);
  const controller=new AbortController();controller.abort();await assert.rejects(()=>assistantRequest('/chat',{}, {base:'/ai/assistant',signal:controller.signal,fetcher:async(url,options)=>{if(options.signal.aborted)throw new DOMException('Cancelled','AbortError');}}),{name:'AbortError'});
+});
+test('the assistant tells guests to sign in and unfinished accounts to finish setup instead of failing',async()=>{
+ const {assistantAccess,assistantNotice,assistantErrorReason}=await import('../src/services/assistantAccess.js');
+ assert.equal(assistantAccess(null),'guest');assert.equal(assistantAccess({profile:null}),'guest');
+ assert.equal(assistantAccess({profile:{id:'A'},onboardingRequired:true}),'onboarding');
+ assert.equal(assistantAccess({profile:{id:'A'},onboardingRequired:false}),'ready');
+ assert.deepEqual(assistantNotice('guest','ar').links.map(l=>l.href),['/login','/signup']);
+ assert.match(assistantNotice('guest','ar').body,/سجّل الدخول/);
+ assert.deepEqual(assistantNotice('onboarding','en').links.map(l=>l.href),['/onboarding/role']);
+ assert.equal(assistantNotice('ready','ar'),null);
+ for(const code of ['assistant-account-changed','assistant-rate-limit','assistant-unauthorized','assistant-proxy','assistant-provider-balance','Failed to fetch','image-size','document-format'])
+  assert.ok(assistantErrorReason(code,'ar')?.text,code);
+ assert.equal(assistantErrorReason('assistant-unauthorized','en').link,'/login');
+ assert.equal(assistantErrorReason('something-unknown','ar'),null);
+});
+test('questions answered only by a sign-in or setup notice are not kept in saved history',async()=>{
+ const {cleanSessions}=await import('../src/services/assistantSessions.js');
+ const [kept]=cleanSessions([{id:'s',updated:1,messages:[{id:'1',role:'user',text:'q1',blocked:true},{id:'2',role:'assistant',kind:'notice',access:'guest',text:''},{id:'3',role:'user',text:'q2'},{id:'4',role:'assistant',kind:'answer',text:'a2'}]}]);
+ assert.deepEqual(kept.messages.map(m=>m.text),['q2','a2']);
+});
+test('the loading page names the page being opened, in the current language',async()=>{
+ const {pageTitle}=await import('../src/services/pageTitles.js');
+ assert.equal(pageTitle('/','ar'),'الرئيسية');assert.equal(pageTitle('/courses/','en'),'Courses');
+ assert.equal(pageTitle('/learner/certificates','ar'),'شهاداتي');assert.equal(pageTitle('/learner/enrollments/abc/learn','ar'),'الدرس');
+ assert.equal(pageTitle('/instructor/courses/new','ar'),'إنشاء دورة');assert.equal(pageTitle('/instructor/courses/x/curriculum','en'),'Course curriculum');
+ assert.equal(pageTitle('/admin/users','ar'),'المستخدمون');assert.equal(pageTitle('/category-admin/courses/x/review','ar'),'مراجعة الدورة');
+ assert.equal(pageTitle('/no/such/page','ar'),'إسهام');
 });

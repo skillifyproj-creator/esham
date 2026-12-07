@@ -7,11 +7,12 @@ import { adminUserMessage, canManageUsers, getAdminUser, listAdminUsers, managed
 import Modal from '../../components/Modal';
 import Icon from '../../components/Icon';
 
+import PageLoader from '../../components/shared/PageLoader';
 export function AdminAccess({ children }) {
   const session = useAccountSession();
   const { language } = usePreferences();
   const t = (ar, en) => language === 'ar' ? ar : en;
-  if (session.status === 'loading') return <section className="sa-panel" role="status">{t('جارٍ التحقق من الجلسة…', 'Verifying your session…')}</section>;
+  if (session.status === 'loading') return <PageLoader />;
   if (session.status !== 'authenticated' || !canManageUsers(session.session)) return <section className="sa-panel"><h1>{t('إدارة المستخدمين', 'User management')}</h1><p role="alert">{session.status === 'authenticated' ? adminUserMessage({ status: 403 }, language) : session.status === 'unconfigured' ? adminUserMessage({ code: 'unconfigured' }, language) : adminUserMessage(session.error || { status: 401 }, language)}</p><Link className="sa-button" to="/login">{t('تسجيل الدخول', 'Sign in')}</Link><button className="sa-button" onClick={() => session.refresh().catch(() => {})}>{t('إعادة المحاولة', 'Retry')}</button></section>;
   return children;
 }

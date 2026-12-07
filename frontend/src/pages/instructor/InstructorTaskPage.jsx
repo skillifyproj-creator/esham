@@ -8,6 +8,7 @@ import { courseRequest, curriculumPath } from '../../services/curriculumApi';
 import { loadTask, loadTasks, saveTask, deleteTask } from '../../services/courseTasksApi';
 import '../../styles/instructor.css';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function InstructorTaskPage() {
   const { courseId, sectionId, taskId } = useParams();
   const [searchParams] = useSearchParams();
@@ -28,6 +29,7 @@ export default function InstructorTaskPage() {
     }).catch(cause => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
   }, [courseId, taskId, displaySectionId]);
+  if (!data && !error) return <PageLoader />;
   if (!data) return <main className="container section empty-state"><p role={error ? 'alert' : 'status'}>{error || (language === 'ar' ? 'جارٍ تحميل المهمة…' : 'Loading task…')}</p><Link to={back}>{language === 'ar' ? 'العودة إلى المنهج' : 'Back to curriculum'}</Link></main>;
   return <TaskEditor key={`${courseId}:${taskId || 'new'}:${displaySectionId}`} data={data} initialSectionId={displaySectionId} />;
 }

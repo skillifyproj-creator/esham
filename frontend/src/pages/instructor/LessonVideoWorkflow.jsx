@@ -18,6 +18,7 @@ import { formatBytes, readMedia, saveMedia, validateVideo } from '../../services
 import useStoredMedia from '../../hooks/useStoredMedia';
 import '../../styles/lesson-video-workflow.css';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function LessonVideoWorkflow({ mode }) {
   const { courseId, sectionId, lessonId } = useParams();
   const { language } = usePreferences();
@@ -41,6 +42,7 @@ export default function LessonVideoWorkflow({ mode }) {
     })().catch(error => { if (!controller.signal.aborted) setLoadError(error.message); });
     return () => controller.abort();
   }, [courseId, sectionId, lessonId]);
+  if (!data && !loadError) return <PageLoader />;
   if (!data) return <main className="container section"><p role={loadError ? 'alert' : 'status'}>{loadError || (language === 'ar' ? 'جارٍ تحميل فيديو الدرس…' : 'Loading lesson video…')}</p><Link to={`/instructor/courses/${courseId}/sections/${sectionId}/lessons/${lessonId}/edit`}>{language === 'ar' ? 'العودة إلى الدرس' : 'Back to lesson'}</Link></main>;
   return <VideoEnvironment key={`${courseId}:${sectionId}:${lessonId}`} mode={mode} data={data} />;
 }

@@ -11,6 +11,7 @@ import CourseCard from '../components/CourseCard';
 import Icon from '../components/Icon';
 import '../styles/community.css';
 import '../styles/course-pages.css';
+import PageLoader from '../components/shared/PageLoader';
 export default function CourseDetailsPage() {
   const { courseId } = useParams(), { language, copy: c } = usePreferences();
   const { courses } = usePublicCatalog();
@@ -22,6 +23,7 @@ export default function CourseDetailsPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [courseId]);
+  if (loading && !error) return <PageLoader />;
   if (loading || error || !course) return <main className="section container empty-state"><h1>{loading ? t('جارٍ تحميل الدورة…', 'Loading course…') : t('الدورة غير متاحة', 'Course unavailable')}</h1>{error && <p role="alert">{error}</p>}<Link className="button" to="/courses">{t('العودة إلى الدورات', 'Back to courses')}</Link></main>;
   const objectives = course.objectives.map(x => typeof x === 'string' ? x : x?.[language] || x?.ar || x?.en || '').map(x => x.trim()).filter(Boolean);
   const related = courses.filter(x => x.id !== course.id).sort((a, b) => Number(b.categoryId === course.categoryId) - Number(a.categoryId === course.categoryId)).slice(0, 3);

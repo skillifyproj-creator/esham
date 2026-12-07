@@ -10,6 +10,7 @@ import { usePreferences } from "../../context/PreferencesContext";
 import instructorCopy from "../../i18n/instructorCopy";
 
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function InstructorFeedbackPage() {
   const { language } = usePreferences();
   const { courseId } = useParams();
@@ -99,6 +100,7 @@ export default function InstructorFeedbackPage() {
     URL.revokeObjectURL(url);
   };
 
+  if (loading && !error && !analytics.error) return <PageLoader />;
   if (loading || error || analytics.error) return <main className="container instructor-detail-page"><h1>{c.title}</h1><p role={error || analytics.error ? 'alert' : 'status'}>{error || analytics.error || (language === 'ar' ? 'جارٍ التحميل…' : 'Loading…')}</p></main>;
   return (<main className="instructor-feedback-page instructor-detail-page">
       <div className="container">{loading && <p role="status">{language === 'ar' ? 'جارٍ التحميل…' : 'Loading…'}</p>}{(error || analytics.error) && <p role="alert">{error || analytics.error}</p>}<p>{language === 'ar' ? 'عرض التقييمات المحفوظة فقط. الملخص والفلاتر والتصدير للصفحة الحالية.' : 'Saved reviews with server-filtered summaries. Export includes the current page.'}</p><div className="account-actions"><button disabled={page === 1 || loading} onClick={() => setPage(p => p - 1)}>{language === 'ar' ? 'السابق' : 'Previous'}</button><span>{page}</span><button disabled={loading || page * 50 >= (data?.total || 0)} onClick={() => setPage(p => p + 1)}>{language === 'ar' ? 'التالي' : 'Next'}</button></div>

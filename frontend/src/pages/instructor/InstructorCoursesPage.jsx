@@ -13,6 +13,7 @@ import instructorCopy from "../../i18n/instructorCopy";
 import "../../styles/instructor.css";
 import "../../styles/instructor-courses.css";
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function InstructorCoursesPage() {
   const { language } = usePreferences();
   const session=useAccountSession(),account=session.status==='authenticated'?session.session.profile.id:null;
@@ -158,6 +159,7 @@ export default function InstructorCoursesPage() {
   // RENDER
   // =========================================================
 
+  if (loading && !loadError) return <PageLoader />;
   if (loading || loadError) return <section className="container instructor-detail-page"><p role={loadError ? 'alert' : 'status'}>{loadError || (language === 'ar' ? 'جارٍ التحميل…' : 'Loading courses…')}</p></section>;
   return (
     <section className="instructor-courses-page">

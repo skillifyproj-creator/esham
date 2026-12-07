@@ -11,6 +11,7 @@ import { usePreferences } from "../../context/PreferencesContext";
 import instructorCopy from "../../i18n/instructorCopy";
 import "../../styles/instructor-dashboard.css";
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function InstructorDashboard() {
   const accountName = useAccountName();
   const { data, loading, error } = useInstructorInsights("dashboard");
@@ -32,6 +33,7 @@ export default function InstructorDashboard() {
     ])
   );
 
+  if (loading && !error) return <PageLoader />;
   if (loading || error) return <section className="instructor-dashboard"><div className="instructor-container"><h1>{c.welcome} {accountName}</h1><p role={error ? 'alert' : 'status'}>{error || (language === 'ar' ? 'جارٍ التحميل…' : 'Loading…')}</p></div></section>;
   return (
     <section className="instructor-dashboard">

@@ -10,6 +10,7 @@ import { loadEnrollmentVersionState } from '../../services/learnerVersionApi';
 import { financialMessage } from '../../services/financialApi';
 import { useLearning } from '../../context/LearningContext';
 
+import PageLoader from '../../components/shared/PageLoader';
 export default function LearnerEnrollmentPage() {
   const { enrollmentId } = useParams(), account = useAccountSession(), { language } = usePreferences();
   const { summaries } = useLearning(), learning = summaries[enrollmentId];
@@ -27,7 +28,7 @@ export default function LearnerEnrollmentPage() {
     }).catch(error => { if (active) setState({ accountId: id, error }); });
     return () => { active = false; };
   }, [id, enrollmentId, revision]);
-  if (!state || state.accountId !== id) return <main className="container section"><p role="status">{t('جارٍ تحميل التسجيل…', 'Loading enrollment…')}</p></main>;
+  if (!state || state.accountId !== id) return <PageLoader />;
   if (state.error) return <main className="container section"><p role="alert">{financialMessage(state.error, language)}</p><button className="button" onClick={() => reload(x => x + 1)}>{t('إعادة المحاولة', 'Retry')}</button></main>;
   const e = state.enrollment;
   return <main className="learner-dashboard"><div className="container"><header className="learner-page-header"><Link className="learner-page-back" to="/learner/courses">{t('دوراتي', 'My Courses')}</Link><h1>{language === 'ar' ? e.titleAr || e.titleEn : e.titleEn || e.titleAr}</h1></header>

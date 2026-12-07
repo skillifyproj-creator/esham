@@ -14,6 +14,7 @@ import { readAccountProfile } from '../../hooks/useAccountProfile';
 import { useAccountSession, onboardingDraft } from '../../context/AccountSessionContext';
 import { useCategoryCatalog } from '../../context/CategoryCatalogContext';
 import { profileRequest, replaceCategories, validateCategoryDraft } from '../../services/categorySelections';
+import PageLoader from '../../components/shared/PageLoader';
 const key = 'esham-account-profile-v1';
 function readProfile() {
   const empty = { role: '', name: '', username: '', bio: '', interests: [], teachingAreas: [], customSkills: [], goal: null };
@@ -136,6 +137,7 @@ export default function AccountPage({ role, section }) {
     try{await accountRequest('/me/sessions/revoke-all',{currentPassword:passwords.current},{headers:{'X-Esham-Account-Id':operation.accountId}});if(operation.isCurrent()){sessionState.invalidate();navigate('/login',{replace:true});}}
     catch(error){if(operation.isCurrent())setError(accountError(error,language));}finally{if(operation.isCurrent())setBusy(false);}
   }
+  if (sessionState.status === 'loading' || (sessionState.status === 'authenticated' && profileAccount !== identityKey)) return <PageLoader />;
   if (sessionState.status !== 'authenticated'||profileAccount!==identityKey) return <main className="container section"><p role="status">{sessionState.status === 'loading'||sessionState.status==='authenticated' ? text('جارٍ تحميل الحساب…', 'Loading account…') : text('تعذّر تحميل الحساب.', 'Unable to load the account.')}</p>{sessionState.error && <p role="alert">{accountError(sessionState.error, language)}</p>}<button type="button" onClick={() => sessionState.refresh().catch(() => {})}>{text('إعادة المحاولة', 'Retry')}</button><Link to="/login">{text('تسجيل الدخول', 'Sign in')}</Link></main>;
   return <main className="account-page container" data-account-id={sessionState.session.profile.id}>
     {section === 'profile' && saved.categoryReselectionRequired && <p className="account-note" role="status">{text('اختيارات مجالاتك السابقة محفوظة. اختر المجالات الحالية أدناه عند تحديث ملفك الشخصي.', 'Your earlier category choices are saved. Select current categories below when updating your profile.')}</p>}
