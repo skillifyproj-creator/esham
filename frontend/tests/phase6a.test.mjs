@@ -64,3 +64,16 @@ test('the loading page names the page being opened, in the current language',asy
  assert.equal(pageTitle('/admin/users','ar'),'المستخدمون');assert.equal(pageTitle('/category-admin/courses/x/review','ar'),'مراجعة الدورة');
  assert.equal(pageTitle('/no/such/page','ar'),'إسهام');
 });
+test('assistant overload and limit messages never mention an outside AI service',async()=>{
+ const {assistantErrorReason}=await import('../src/services/assistantAccess.js');
+ assert.match(assistantErrorReason('assistant-provider','ar').text,/ضغطًا كبيرًا/);
+ assert.match(assistantErrorReason('assistant-provider','en').text,/high demand/);
+ assert.match(assistantErrorReason('assistant-provider-balance','ar').text,/الحد المسموح/);
+ for(const code of ['assistant-provider','assistant-provider-balance','assistant-provider-key','assistant-key-missing','assistant-configuration','assistant-rate-limit'])
+  for(const lang of ['ar','en'])assert.doesNotMatch(assistantErrorReason(code,lang).text,/مزوّد|مزود|ذكاء اصطناعي|الذكاء الاصطناعي|provider|Gemini|DeepSeek|AI /i,code+lang);
+});
+test('a question that only got an error is not kept in saved history',async()=>{
+ const {cleanSessions}=await import('../src/services/assistantSessions.js');
+ const [kept]=cleanSessions([{id:'s',updated:1,messages:[{id:'1',role:'user',text:'q1'},{id:'2',role:'assistant',kind:'error',text:'',error:'assistant-provider'},{id:'3',role:'user',text:'q2'},{id:'4',role:'assistant',kind:'answer',text:'a2'}]}]);
+ assert.deepEqual(kept.messages.map(m=>m.text),['q2','a2']);
+});
