@@ -60,6 +60,8 @@ internal static class CourseContentSnapshot
                     TitleEn = Text(lesson.TitleEn),
                     DescriptionAr = Text(lesson.DescriptionAr),
                     DescriptionEn = Text(lesson.DescriptionEn),
+                    ArticleBodyAr = Text(lesson.ArticleBodyAr),
+                    ArticleBodyEn = Text(lesson.ArticleBodyEn),
                     Objectives = LocalizedList(lesson.Objectives),
                     ContentType = Text(lesson.ContentType),
                     lesson.IsPreview,

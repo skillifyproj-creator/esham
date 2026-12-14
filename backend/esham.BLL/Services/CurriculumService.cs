@@ -68,11 +68,12 @@ public sealed class CurriculumService(AppDbContext db) : ICurriculumService
         a.MediaAssetId == mediaId && a.MediaAsset.OwnerUserId == ownerId && a.MediaAsset.MediaType == "video"
         && a.MediaAsset.MimeType.StartsWith("video/") && a.MediaAsset.SizeBytes > 0 && !string.IsNullOrWhiteSpace(a.MediaAsset.StorageKey));
     private static LessonRequest Metadata(Lesson x) => new(x.TitleAr, x.TitleEn, x.SortOrder, x.DescriptionAr, x.DescriptionEn,
-        x.ContentType, x.DurationSeconds, x.IsPreview, x.Objectives?.Select(o => new ObjectiveDto(o.Ar, o.En)).ToList(), x.PrimaryVideoMediaAssetId);
+        x.ContentType, x.DurationSeconds, x.IsPreview, x.Objectives?.Select(o => new ObjectiveDto(o.Ar, o.En)).ToList(), x.PrimaryVideoMediaAssetId,
+        x.ArticleBodyAr, x.ArticleBodyEn);
     private static LessonResponse Map(Lesson x, string ownerId) => new(x.Id, x.CourseSectionId, x.TitleAr, x.TitleEn, x.SortOrder,
         x.DescriptionAr, x.DescriptionEn, x.ContentType, x.DurationSeconds, x.IsPreview,
         x.Objectives?.Select(o => new ObjectiveDto(o.Ar, o.En)).ToList() ?? [], x.PrimaryVideoMediaAssetId,
-        DraftContentReadiness.Lesson(Metadata(x), HasVideo(x, ownerId, x.PrimaryVideoMediaAssetId)));
+        DraftContentReadiness.Lesson(Metadata(x), HasVideo(x, ownerId, x.PrimaryVideoMediaAssetId)), x.ArticleBodyAr, x.ArticleBodyEn);
     internal static SectionResponse Map(CourseSection x, string ownerId)
     {
         var lessons = x.Lessons.OrderBy(l => l.SortOrder).ThenBy(l => l.Id).Select(l => Map(l, ownerId)).ToList();
@@ -180,10 +181,11 @@ public sealed class CurriculumService(AppDbContext db) : ICurriculumService
         var error = TitleError(request.TitleAr, request.TitleEn, request.SortOrder);
         if (error != null) return Fail<LessonResponse>(ServiceFailure.Validation, error);
         if (request.ContentType is not ("video" or "article") || request.DescriptionAr?.Length > 10000 || request.DescriptionEn?.Length > 10000
+            || request.ArticleBodyAr?.Length > 20000 || request.ArticleBodyEn?.Length > 20000
             || request.DurationSeconds.HasValue && (!double.IsFinite(request.DurationSeconds.Value) || request.DurationSeconds <= 0)
             || request.Objectives?.Count > 50 || request.Objectives?.Any(o => o is null ||
                 string.IsNullOrWhiteSpace(o.Ar) && string.IsNullOrWhiteSpace(o.En) || o.Ar?.Length > 2000 || o.En?.Length > 2000) == true)
-            return Fail<LessonResponse>(ServiceFailure.Validation, "Invalid content type, description, positive duration or localized objectives.");
+            return Fail<LessonResponse>(ServiceFailure.Validation, "Invalid content type, description, article text (20000 characters at most), positive duration or localized objectives.");
         if (request.PrimaryVideoMediaAssetId.HasValue && !await db.MediaAssets.AnyAsync(x => x.Id == request.PrimaryVideoMediaAssetId
             && x.OwnerUserId == actor.UserId && x.MediaType == "video" && x.MimeType.StartsWith("video/"), ct))
             return Fail<LessonResponse>(ServiceFailure.Validation, "Video must be an existing video asset owned by the instructor.");
@@ -192,6 +194,7 @@ public sealed class CurriculumService(AppDbContext db) : ICurriculumService
             return Fail<LessonResponse>(ServiceFailure.Validation, "Video must first be uploaded and attached to this same draft lesson.");
         lesson.TitleAr = request.TitleAr?.Trim(); lesson.TitleEn = request.TitleEn?.Trim(); lesson.SortOrder = request.SortOrder;
         lesson.DescriptionAr = request.DescriptionAr?.Trim(); lesson.DescriptionEn = request.DescriptionEn?.Trim();
+        lesson.ArticleBodyAr = request.ArticleBodyAr?.Trim(); lesson.ArticleBodyEn = request.ArticleBodyEn?.Trim();
         lesson.ContentType = request.ContentType; lesson.DurationSeconds = request.DurationSeconds; lesson.IsPreview = request.IsPreview;
         lesson.Objectives = request.Objectives?.Select(o => new LocalizedText(o.Ar?.Trim(), o.En?.Trim())).ToList();
         lesson.PrimaryVideoMediaAssetId = request.PrimaryVideoMediaAssetId; lesson.UpdatedAt = section.UpdatedAt = DateTimeOffset.UtcNow;

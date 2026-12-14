@@ -9,6 +9,9 @@ public sealed class Lesson
     public string? TitleEn { get; set; }
     public string? DescriptionAr { get; set; }
     public string? DescriptionEn { get; set; }
+    // Article lessons keep their body apart from the short lesson description.
+    public string? ArticleBodyAr { get; set; }
+    public string? ArticleBodyEn { get; set; }
     public List<LocalizedText>? Objectives { get; set; }
     public string ContentType { get; set; } = "video";
     public double? DurationSeconds { get; set; }

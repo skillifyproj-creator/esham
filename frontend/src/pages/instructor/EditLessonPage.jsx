@@ -58,6 +58,7 @@ function LessonEditor({ workspace }) {
       sectionTitle: localized(section?.title, language),
       title: { ar: sourceTitle?.ar || '', en: sourceTitle?.en || '' },
       description: { ar: source?.description?.ar || '', en: source?.description?.en || '' },
+      article: { ar: source?.article?.ar || '', en: source?.article?.en || '' },
       contentType: source?.contentType ?? "",
       duration: source?.duration ?? source?.minutes ?? 10,
       video: {
@@ -77,6 +78,7 @@ function LessonEditor({ workspace }) {
   const [saving, setSaving] = useState(false);
   const { readiness: serverReadiness, error: readinessError } = useLessonReadiness(courseId, routeSectionId, lessonId, {
     titleAr: lesson.title.ar, titleEn: lesson.title.en, descriptionAr: lesson.description.ar, descriptionEn: lesson.description.en,
+    articleBodyAr: lesson.article.ar, articleBodyEn: lesson.article.en,
     contentType: lesson.contentType, durationSeconds: Number(lesson.duration) * 60,
     sortOrder: originalLesson?.sortOrder ?? 0, objectives: lesson.objectives, primaryVideoMediaAssetId: videoAssetId || null,
   }, originalLesson?.readiness);
@@ -87,40 +89,50 @@ function LessonEditor({ workspace }) {
       : (language === 'ar' ? 'تم تحميل الدرس المحفوظ.' : 'Saved lesson loaded.'),
   );
 
+  // Each unmet requirement explains what is missing, so the instructor knows why the check stays grey.
+  const articleLength = (lesson.article.ar || lesson.article.en || '').trim().length;
+  const ar = language === 'ar';
+  const contentHint = !lesson.contentType ? (ar ? 'اختر نوع محتوى الدرس: فيديو أو مقال.' : 'Choose the lesson content type: video or article.')
+    : lesson.contentType === 'article' ? (ar ? `اكتب نص المقال بـ20 حرفًا على الأقل (باقي ${Math.max(0, 20 - articleLength)} حرفًا).` : `Write at least 20 characters of article text (${Math.max(0, 20 - articleLength)} left).`)
+    : (ar ? 'ارفع فيديو للدرس أو سجّله، ثم احفظه.' : 'Upload or record a lesson video, then save it.');
   const readinessItems = useMemo(
     () => [
       {
         id: 1,
         label: text("عنوان الدرس واضح ومحدد"),
         done: serverReadiness?.titleComplete ?? false,
+        hint: ar ? 'اكتب عنوانًا من حرفين على الأقل.' : 'Write a title of at least 2 characters.',
       },
       {
         id: 2,
         label: language === "ar" ? "محتوى الدرس جاهز للمعاينة" : "Lesson content is ready to preview", done: serverReadiness?.contentReady ?? false,
+        hint: contentHint,
       },
       {
         id: 3,
         label: text("أهداف الدرس التعليمية محددة"),
         done: serverReadiness?.objectivesComplete ?? false,
+        hint: ar ? 'أضف هدفًا تعليميًا واحدًا على الأقل.' : 'Add at least one learning objective.',
       },
       {
         id: 4,
         label: text("تم ضبط مدة الدرس"),
         done: serverReadiness?.durationSet ?? false,
+        hint: ar ? 'حدد مدة بين دقيقة و600 دقيقة.' : 'Set a duration between 1 and 600 minutes.',
       },
     ],
-    [serverReadiness, language]
+    [serverReadiness, language, ar, contentHint]
   );
 
   const readiness = serverReadiness?.percentage ?? 0;
 
   const updateLesson = (field, value) => {
-    if (field === 'contentType' && lesson.contentType && value !== lesson.contentType && (videoAssetId || lesson.description.ar || lesson.description.en)) {
+    if (field === 'contentType' && lesson.contentType && value !== lesson.contentType && (videoAssetId || lesson.article.ar || lesson.article.en)) {
       if (!window.confirm(language === 'ar' ? 'تغيير نوع المحتوى؟ سيبقى النص وارتباط الفيديو محفوظين دون حذف.' : 'Change content type? Text and the video association will be retained without deletion.')) return;
     }
     setLesson((current) => ({
       ...current,
-      [field]: field === 'title' || field === 'description' ? { ...current[field], [language]: value } : value,
+      [field]: field === 'title' || field === 'description' || field === 'article' ? { ...current[field], [language]: value } : value,
     }));
   };
 
@@ -169,6 +181,7 @@ function LessonEditor({ workspace }) {
       sectionId: section.id,
       title,
       description: lesson.description,
+      article: lesson.article,
       status: readiness === 100 ? "ready" : "draft",
       minutes: Number(lesson.duration) || 1,
       contentType: lesson.contentType,
@@ -186,6 +199,7 @@ function LessonEditor({ workspace }) {
       const persisted = await courseRequest(`${curriculumPath(courseId)}/${section.id}/lessons${isNewLesson ? '' : `/${originalLesson.id}`}`, {
         titleAr: title.ar, titleEn: title.en,
         descriptionAr: savedLesson.description.ar, descriptionEn: savedLesson.description.en,
+        articleBodyAr: lesson.article.ar, articleBodyEn: lesson.article.en,
         sortOrder: originalLesson?.sortOrder ?? section.lessons.reduce((max, x) => Math.max(max, x.sortOrder + 1), 0),
         contentType: lesson.contentType, durationSeconds: Number(lesson.duration) * 60,
         isPreview: originalLesson?.isPreview || false,
@@ -306,7 +320,7 @@ function LessonEditor({ workspace }) {
                 </label>
 
                 <label className="instructor-edit-lesson-field">
-                  <span>{text("وصف الدرس ومخرجاته")}<b>*</b>
+                  <span>{text("وصف الدرس ومخرجاته")}
                   </span>
 
                   <textarea
@@ -476,9 +490,11 @@ function LessonEditor({ workspace }) {
             </section>}
             {lesson.contentType === 'article' && <section className="instructor-edit-lesson-card lesson-article-editor">
               <h2>{language === 'ar' ? 'محتوى المقال / النص' : 'Article / text content'}</h2>
-              <p>{language === 'ar' ? 'يستخدم المقال حقل الوصف نفسه في النموذج الحالي؛ تعديل أحدهما يحدّث الآخر.' : 'The current model shares this text with the lesson description; editing either updates both.'}</p>
+              <p>{language === 'ar' ? 'اكتب هنا نص المقال الكامل الذي سيقرؤه المتعلّم (20 حرفًا على الأقل). وصف الدرس في الأعلى ملخص مستقل عنه.' : 'Write the full article learners will read (at least 20 characters). The lesson description above is a separate summary.'}</p>
               <label className="instructor-edit-lesson-field"><span>{language === 'ar' ? 'نص المقال' : 'Article text'}</span>
-                <textarea rows={10} maxLength={10000} value={lesson.description[language]} onChange={event => updateLesson('description', event.target.value)} />
+                <textarea rows={10} maxLength={20000} value={lesson.article[language]} onChange={event => updateLesson('article', event.target.value)} />
+                <small>{lesson.article[language].length} / 20000</small>
+                {articleLength < 20 && <small role="status" style={{ color: '#b42318' }}>{ar ? `نص المقال لازم يكون 20 حرفًا على الأقل حتى يكتمل محتوى الدرس (باقي ${20 - articleLength} حرفًا).` : `The article needs at least 20 characters to complete the lesson content (${20 - articleLength} left).`}</small>}
               </label>
             </section>}
 
@@ -519,7 +535,7 @@ function LessonEditor({ workspace }) {
                       />
                     </span>
 
-                    <p>{item.label}</p>
+                    <p>{item.label}{!item.done && serverReadiness && <small className="instructor-readiness-hint" style={{ display: 'block', color: '#b42318', marginTop: 4 }}>{item.hint}</small>}</p>
                   </div>
                 ))}
               </div>

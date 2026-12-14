@@ -10,7 +10,7 @@ public static class DraftContentReadiness
     public static LessonReadinessResponse Lesson(LessonRequest lesson, bool hasOwnedAttachedVideo)
     {
         var title = Text(lesson.TitleAr, lesson.TitleEn, 2, 200);
-        var content = lesson.ContentType == "article" ? Text(lesson.DescriptionAr, lesson.DescriptionEn, 20, 10000)
+        var content = lesson.ContentType == "article" ? Text(lesson.ArticleBodyAr, lesson.ArticleBodyEn, 20, 20000)
             : lesson.ContentType == "video" && hasOwnedAttachedVideo;
         var objectives = lesson.Objectives is { Count: > 0 and <= 50 }
             && lesson.Objectives.All(x => x != null && Text(x.Ar, x.En, 1, 2000));

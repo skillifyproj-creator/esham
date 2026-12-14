@@ -95,6 +95,8 @@ internal static class ContentModelConfiguration
         lesson.HasKey(x => x.Id);
         lesson.Property(x => x.TitleAr).HasMaxLength(200);
         lesson.Property(x => x.TitleEn).HasMaxLength(200);
+        lesson.Property(x => x.ArticleBodyAr).HasMaxLength(20000);
+        lesson.Property(x => x.ArticleBodyEn).HasMaxLength(20000);
         lesson.Property(x => x.ContentType).HasMaxLength(32).IsRequired();
         ConfigureJson(lesson.Property(x => x.Objectives));
         lesson.HasIndex(x => new { x.CourseSectionId, x.SortOrder });

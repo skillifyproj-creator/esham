@@ -1,4 +1,5 @@
-import { reviewStatusLabel } from '../../services/courseReviewApi';
+import { loadCourseReview, reviewStatusLabel } from '../../services/courseReviewApi';
+import { apiBase } from '../../services/accountApi';
 import { useLearnerWallet } from '../../hooks/useLearnerWallet';
 import useInstructorCourseMetrics from '../../hooks/useInstructorCourseMetrics';
 import { useAccountSession } from '../../context/AccountSessionContext';
@@ -37,10 +38,23 @@ export default function InstructorCoursesPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [account]);
+  // The course list has no cover or readiness, so each course's review snapshot supplies them.
+  const [details, setDetails] = useState({});
+  useEffect(() => {
+    const controller = new AbortController();
+    remoteCourses.forEach(course => loadCourseReview(course.id, controller.signal).then(snapshot => {
+      const cover = snapshot.media?.find(x => !x.lessonId && !x.taskId && x.mediaType === 'image');
+      const checks = (snapshot.eligibility?.checks || []).filter(x => x.code !== 'editable-draft');
+      const progress = checks.length ? Math.round(checks.filter(x => x.isMet).length * 100 / checks.length) : 0;
+      if (!controller.signal.aborted) setDetails(prev => ({ ...prev, [course.id]: { image: cover ? apiBase + cover.contentUrl : '', progress } }));
+    }).catch(() => {}));
+    return () => controller.abort();
+  }, [remoteCourses]);
   const courses = useMemo(() => (courseAccount===account?remoteCourses:[]).map(course => ({ ...course,
-    learners: metrics.items?.find(x=>x.id===course.id)?.enrolled??'—',progress:'—',
+    image: details[course.id]?.image || '', progress: details[course.id]?.progress ?? 0,
+    learners: metrics.items?.find(x=>x.id===course.id)?.enrolled??'—',
     points: walletLoading || walletError ? '—' : teaching.find(item => item.courseId === course.id)?.points ?? 0,
-  })), [remoteCourses, teaching, walletLoading, walletError,metrics,courseAccount,account]);
+  })), [remoteCourses, details, teaching, walletLoading, walletError,metrics,courseAccount,account]);
 
   const [activeFilter, setActiveFilter] = useState("all");
   const [search, setSearch] = useState("");

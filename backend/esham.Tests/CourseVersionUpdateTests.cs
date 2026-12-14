@@ -79,7 +79,7 @@ public sealed class CourseVersionUpdateTests
         if (replace) { db.Lessons.Remove(lesson); db.CourseTasks.Remove(task); }
         if (add || replace)
         {
-            db.Lessons.Add(new() { CourseSectionId = section.Id, TitleEn = "Reading lesson", ContentType = "article", DescriptionEn = "New independent educational article", DurationSeconds = 600, Objectives = [new(null, "New objective")] });
+            db.Lessons.Add(new() { CourseSectionId = section.Id, TitleEn = "Reading lesson", ContentType = "article", DescriptionEn = "New independent educational article", ArticleBodyEn = "New independent educational article", DurationSeconds = 600, Objectives = [new(null, "New objective")] });
             db.CourseTasks.Add(new() { CourseVersionId = id, DisplaySectionId = section.Id, TitleEn = "Task", DescriptionEn = "New task", Instructions = new(null, "New instructions"), Requirements = [new(null, "New assessment")], IsReady = true });
         }
         await db.SaveChangesAsync(); return id;

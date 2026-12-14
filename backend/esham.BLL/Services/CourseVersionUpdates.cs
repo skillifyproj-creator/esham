@@ -91,6 +91,8 @@ public sealed class CourseVersionUpdates(AppDbContext db, INotificationWriter no
         x.TitleEn,
         x.DescriptionAr,
         x.DescriptionEn,
+        x.ArticleBodyAr,
+        x.ArticleBodyEn,
         x.Objectives,
         x.ContentType,
         x.DurationSeconds,

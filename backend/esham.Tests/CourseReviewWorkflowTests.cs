@@ -54,6 +54,7 @@ public sealed class CourseReviewWorkflowTests
             TitleEn = "Reading lesson",
             ContentType = "article",
             DescriptionEn = "A complete educational lesson article",
+            ArticleBodyEn = "A complete educational lesson article",
             DurationSeconds = 600,
             Objectives = [new(null, "Lesson objective")]
         }; db.Lessons.Add(lesson);
