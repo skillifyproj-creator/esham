@@ -94,6 +94,8 @@ public static class DemoCourseSeeder
                     ContentType = "article",
                     DescriptionAr = version.DescriptionAr,
                     DescriptionEn = version.DescriptionEn,
+                    ArticleBodyAr = version.DescriptionAr,
+                    ArticleBodyEn = version.DescriptionEn,
                     DurationSeconds = 600,
                     Objectives = version.Objectives.ToList()
                 });

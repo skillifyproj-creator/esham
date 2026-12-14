@@ -60,7 +60,8 @@ public sealed class LearnerLearningService(AppDbContext db, LearnerLearningAcces
             l.TitleAr, l.TitleEn, l.DescriptionAr, l.DescriptionEn, l.ContentType, l.PrimaryVideoMediaAsset?.DurationSeconds,
             l.PrimaryVideoMediaAssetId.HasValue ? root + "/video" : null,
             l.Attachments.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).Select(x => new LearningAttachment(x.Id, x.DisplayName,
-                x.MediaAsset.MimeType, root + $"/attachments/{x.Id:D}/content")).ToList(), State(a, p, state.ResumePositionSeconds, state.IsCompleted)));
+                x.MediaAsset.MimeType, root + $"/attachments/{x.Id:D}/content")).ToList(), State(a, p, state.ResumePositionSeconds, state.IsCompleted),
+            l.ArticleBodyAr, l.ArticleBodyEn));
     }
     public async Task<ServiceResult<LearningMedia>> MediaAsync(ClaimsPrincipal actor, Guid enrollmentId, Guid lessonId, Guid? attachmentId, CancellationToken ct = default)
     {

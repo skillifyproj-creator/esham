@@ -10,7 +10,8 @@ public sealed record LearningCourse(string AccountId, Guid EnrollmentId, Guid Co
     Guid? ResumeLessonId, int LessonCoveragePercentage, EnrollmentVersionState VersionState, List<LearningSection> Sections);
 public sealed record LessonContent(string AccountId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     string? TitleAr, string? TitleEn, string? DescriptionAr, string? DescriptionEn, string ContentType,
-    double? VideoDurationSeconds, string? VideoUrl, List<LearningAttachment> Attachments, ProgressState Progress);
+    double? VideoDurationSeconds, string? VideoUrl, List<LearningAttachment> Attachments, ProgressState Progress,
+    string? ArticleBodyAr = null, string? ArticleBodyEn = null);
 public sealed record ProgressState(string AccountId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     bool IsCompleted, DateTimeOffset? CompletedAt, double LastPositionSeconds, double? ResumePositionSeconds,
     string ProgressToken, DateTimeOffset? UpdatedAt);

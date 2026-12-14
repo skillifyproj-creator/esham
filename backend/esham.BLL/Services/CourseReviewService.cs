@@ -327,6 +327,8 @@ public sealed class CourseReviewService(AppDbContext db, IMediaStorage storage) 
                         TitleEn = lesson.TitleEn,
                         DescriptionAr = lesson.DescriptionAr,
                         DescriptionEn = lesson.DescriptionEn,
+                        ArticleBodyAr = lesson.ArticleBodyAr,
+                        ArticleBodyEn = lesson.ArticleBodyEn,
                         Objectives = lesson.Objectives?.Select(x => new LocalizedText(x.Ar, x.En)).ToList(),
                         ContentType = lesson.ContentType,
                         DurationSeconds = lesson.DurationSeconds,

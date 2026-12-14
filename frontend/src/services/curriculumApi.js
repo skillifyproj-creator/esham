@@ -34,6 +34,7 @@ export const previewLessonReadiness = (courseId, sectionId, lessonId, lesson, si
 export function mapLesson(x) {
   return { ...x, title: { ar: x.titleAr || '', en: x.titleEn || '' },
     description: { ar: x.descriptionAr || '', en: x.descriptionEn || '' },
+    article: { ar: x.articleBodyAr || '', en: x.articleBodyEn || '' },
     minutes: (x.durationSeconds || 0) / 60, duration: (x.durationSeconds || 0) / 60,
     objectives: x.objectives || [], resources: [], video: {}, videoUrl: '' };
 }

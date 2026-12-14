@@ -65,7 +65,7 @@ public sealed class DraftContentReadinessTests
         Assert.False(result.Checks.Single(x => x.Code == "task-readiness").IsMet); Assert.Equal(0, result.ReadyTaskCount);
     }
     private static readonly CourseActor Owner = new("owner", true, false);
-    private static LessonRequest Article() => new("عنوان الدرس", null, 0, DescriptionAr: "محتوى مقال تعليمي مكتمل ومحفوظ", ContentType: "article",
+    private static LessonRequest Article() => new("عنوان الدرس", null, 0, ArticleBodyAr: "محتوى مقال تعليمي مكتمل ومحفوظ", ContentType: "article",
         DurationSeconds: 600, Objectives: [new("هدف تعليمي", null)]);
     [Fact]
     public void Arabic_only_content_is_ready_independent_of_selected_ui_language_or_legacy_status()
@@ -85,7 +85,7 @@ public sealed class DraftContentReadinessTests
         request = missing switch
         {
             "title" => request with { TitleAr = "x" },
-            "article" => request with { DescriptionAr = "short" },
+            "article" => request with { ArticleBodyAr = "short" },
             "objectives" => request with { Objectives = [] },
             _ => request with { DurationSeconds = 0 }
         };

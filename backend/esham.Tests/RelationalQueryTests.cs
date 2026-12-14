@@ -54,9 +54,10 @@ public sealed class RelationalQueryTests
     {
         using var db = Context();
         var migrations = db.GetService<IMigrationsAssembly>();
-        Assert.Equal(4, migrations.Migrations.Count);
+        Assert.Equal(5, migrations.Migrations.Count);
         Assert.Contains(migrations.Migrations.Keys, x => x.EndsWith("_AddCourseVersionUpdates"));
         Assert.Contains(migrations.Migrations.Keys, x => x.EndsWith("_UniqueUserEmail"));
+        Assert.Contains(migrations.Migrations.Keys, x => x.EndsWith("_LessonArticleBody"));
         var snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(migrations.ModelSnapshot!.Model, designTime: true);
         var target = db.GetService<IDesignTimeModel>().Model;
         Assert.False(db.GetService<IMigrationsModelDiffer>().HasDifferences(snapshot.GetRelationalModel(), target.GetRelationalModel()));
