@@ -1795,3 +1795,10 @@ body,
 #root {
   background: var(--white-00);
 }
+
+/* Edge and IE add their own reveal/clear buttons to password and text inputs.
+   The site already has its own eye toggle, so hide the browser's to keep one icon. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
