@@ -18,7 +18,7 @@ const api = process.env.ESHAM_TEST_API || 'http://localhost:5216';
       await context.addInitScript(() => localStorage.setItem('esham-language', 'en'));
       const page = await context.newPage(); page.setDefaultTimeout(20000);
       const stamp = Date.now().toString(36);
-      const email = `codex_role_ui_${stamp}_${persona}@example.test`;
+      const email = `test_role_ui_${stamp}_${persona}@example.test`;
       const password = `Aa1!${randomBytes(20).toString('hex')}`;
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       try {

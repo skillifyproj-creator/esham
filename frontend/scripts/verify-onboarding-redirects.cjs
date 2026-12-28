@@ -84,7 +84,7 @@ const diagnose = process.argv.includes('--diagnose');
       assert(manifestPath, 'A temporary test-account cleanup manifest is required.');
       const setup = await browser.newContext();
       for (const persona of ['both', 'incomplete']) {
-        const email = `codex_redirect_ui_${Date.now().toString(36)}_${persona}@example.test`;
+        const email = `test_redirect_ui_${Date.now().toString(36)}_${persona}@example.test`;
         const password = `Aa1!${randomBytes(20).toString('hex')}`;
         const registration = await setup.request.post(`${api}/auth/register`, { data: { name: `Redirect UI verification ${persona}`, email, password } });
         assert.equal(registration.status(), 201);
