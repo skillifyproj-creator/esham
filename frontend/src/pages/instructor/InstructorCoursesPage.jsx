@@ -38,6 +38,15 @@ export default function InstructorCoursesPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [account]);
+  // Ratings of published courses come from the public catalog, which already aggregates them.
+  const [ratings, setRatings] = useState({});
+  useEffect(() => {
+    const controller = new AbortController();
+    courseRequest('/courses/public', undefined, 'GET', controller.signal).then(items => {
+      if (!controller.signal.aborted && Array.isArray(items)) setRatings(Object.fromEntries(items.map(x => [x.courseId, { rating: x.averageRating, ratingCount: x.ratingCount || 0 }])));
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [account]);
   // The course list has no cover or readiness, so each course's review snapshot supplies them.
   const [details, setDetails] = useState({});
   useEffect(() => {
@@ -52,9 +61,10 @@ export default function InstructorCoursesPage() {
   }, [remoteCourses]);
   const courses = useMemo(() => (courseAccount===account?remoteCourses:[]).map(course => ({ ...course,
     image: details[course.id]?.image || '', progress: details[course.id]?.progress ?? 0,
+    rating: ratings[course.id]?.ratingCount ? Number(ratings[course.id].rating).toFixed(1) : '—', ratingCount: ratings[course.id]?.ratingCount || 0,
     learners: metrics.items?.find(x=>x.id===course.id)?.enrolled??'—',
     points: walletLoading || walletError ? '—' : teaching.find(item => item.courseId === course.id)?.points ?? 0,
-  })), [remoteCourses, details, teaching, walletLoading, walletError,metrics,courseAccount,account]);
+  })), [remoteCourses, details, ratings, teaching, walletLoading, walletError,metrics,courseAccount,account]);
 
   const [activeFilter, setActiveFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -158,16 +168,11 @@ export default function InstructorCoursesPage() {
 
   const totalPoints = earned ?? '—';
 
+  const ratedCourses = publishedCourses.filter(course => course.ratingCount > 0);
   const averageRating =
-    publishedCourses.length > 0
-      ? (
-          publishedCourses.reduce(
-            (total, course) =>
-              total + (course.rating || 0),
-            0
-          ) / publishedCourses.length
-        ).toFixed(1)
-      : "0.0";
+    ratedCourses.length > 0
+      ? (ratedCourses.reduce((total, course) => total + Number(course.rating), 0) / ratedCourses.length).toFixed(1)
+      : "—";
 
   // =========================================================
   // RENDER

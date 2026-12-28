@@ -72,3 +72,9 @@ test('gateway loads the course server-side and ignores course text sent by the b
     assert.equal(seen.course,undefined);
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 });
+test('instructors get course-authoring help while learners keep the website-only scope',async()=>{
+  const systemFor=async account=>{let system;await chatAnswer({message:'اقترح لي أهداف ودروس لدورة تصوير للمبتدئين',language:'ar',account},options(async(url,o)=>{system=JSON.parse(o.body).systemInstruction.parts[0].text;return model({inScope:true,answer:'ok'})();}));return system;};
+  for(const accountType of ['instructor','both'])assert.match(await systemFor({accountType}),/INSTRUCTOR AUTHORING/);
+  assert.doesNotMatch(await systemFor({accountType:'learner'}),/INSTRUCTOR AUTHORING/);
+  assert.doesNotMatch(await systemFor(undefined),/INSTRUCTOR AUTHORING/);
+});
